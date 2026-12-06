@@ -1,0 +1,21 @@
+[project]
+name = "exp-codex-app-server"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "R Hyde", email = "rod.hyde@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "openai-codex>=0.174.0",
+    "pydantic>=2.14.4",
+    "pygments>=2.21.0",
+]
+
+[project.scripts]
+exp-codex-app-server = "exp_codex_app_server:main"
+
+[build-system]
+requires = ["uv_build>=0.10.10,<0.11.0"]
+build-backend = "uv_build"

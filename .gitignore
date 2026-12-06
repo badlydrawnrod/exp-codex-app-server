@@ -1,0 +1,29 @@
+# Python bytecode and caches
+__pycache__/
+*.py[oc]
+
+# Build and package artifacts
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments and local secrets
+.venv/
+.env
+.env.*
+!.env.example
+
+# Local tool caches and test output
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Generated review report (the default output of the HTML experiments)
+/review-report.html
+
+# OS metadata
+.DS_Store
+Thumbs.db
