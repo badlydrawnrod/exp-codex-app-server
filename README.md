@@ -1,6 +1,11 @@
 # exp-codex-app-server
 
-Examples for using the Codex app server from Python.
+Small experiments with the Codex app-server Python SDK. These scripts are
+exploratory examples, not a supported package or production tool; APIs and
+behavior may change or break.
+
+Each script explores a specific idea. They are not intended to form a unified
+application or a stable interface.
 
 ## Review a repository with bundled skills
 
