@@ -1,0 +1,69 @@
+# Experiment plan: Interactive reviews with FastAPI and Datastar
+
+**Status:** Paused; implementation has not started. This plan is the repository copy of the resumable goal.
+
+## Repository fit
+
+This checkout is `exp-codex-app-server`, a collection of small exploratory Python scripts rather than a supported application package. The examples live in `hacks/`; the packaged entry point under `src/` is not the destination for this experiment.
+
+- Put the experiment's Python code in `hacks/` (a focused script such as `hacks/interactive_review_datastar.py` is the starting shape).
+- Keep any minimal templates, static assets, sample review data, and focused tests under `hacks/` too, so the learning stays together with the other experiments.
+- If new Python dependencies are needed, add only those needed to the root `pyproject.toml` and update `uv.lock` with `uv`.
+- Add concise run instructions to the root `README.md` when documenting the finished experiment.
+- Preserve the existing `hacks/` scripts; do not move the experiment into `src/` or reshape the repository around it.
+
+The main references are `hacks/use_skills_html_highlighted.py` for the review model and report renderer, and `hacks/use_skills_with_progress.py` for asynchronous review progress. The repository currently targets Python 3.14 or newer and manages dependencies with `uv`.
+
+## Objective
+
+Explore whether FastAPI and Datastar provide a simple, effective foundation for a locally hosted interactive code review application that can consume events from a coding agent. Optimize for learning and evidence from working software, not production architecture.
+
+## Stages
+
+### 1. Serve an existing review report
+
+- [ ] Read repository guidance and inspect the current experiments, especially `hacks/use_skills_html_highlighted.py`.
+- [ ] Serve a representative structured review result through FastAPI, without requiring a live Codex session.
+- [ ] Base the interface on the existing HTML report and reuse its rendering where practical.
+- [ ] Preserve review summaries, severity, reviewer attribution, finding navigation, source locations, syntax-highlighted excerpts, and readable presentation.
+- [ ] Use Datastar for severity filtering and finding selection without full page reloads.
+
+### 2. Explore asynchronous updates
+
+- [ ] Add a small simulated or recorded review-event sequence; do not build a review engine.
+- [ ] Use Datastar SSE to update review status, elapsed time, agent activity, available controls, and results.
+- [ ] Demonstrate server-rendered HTML patches and reactive signals where appropriate.
+- [ ] Assess whether this avoids custom JavaScript and duplicated browser-side application state.
+
+### 3. Connect the existing Codex review experiment
+
+- [ ] Replace the simulated event source with the existing asynchronous Codex review implementation.
+- [ ] Support reviewer selection, review scopes already demonstrated by the experiments, starting a review, observing agent activity, viewing validated findings, and starting another review.
+- [ ] Investigate cancellation if the existing SDK supports it cleanly.
+- [ ] Preserve structured-output validation and reviewer attribution. Show findings only as validated domain objects, not incomplete streamed fragments.
+- [ ] Keep review operations independent of FastAPI, Datastar, and HTML presentation where practical. Treat Datastar events as presentation concerns.
+
+### 4. Investigate practical behavior
+
+- [ ] Exercise normal completion and review failure.
+- [ ] Exercise cancellation if implemented.
+- [ ] Check browser refresh during a review, disconnection and reconnection, and attempts to start concurrent reviews.
+- [ ] Check that finding navigation remains comfortable as the interface updates.
+- [ ] Handle these cases predictably without unnecessary production infrastructure; add focused automated tests where useful.
+
+### 5. Record what was learned
+
+- [ ] Document how to run the experiment and what it demonstrates.
+- [ ] Record what worked well, what was unexpectedly difficult, and how much custom JavaScript was needed.
+- [ ] Explain how state is divided between browser and server, whether the review model and HTML rendering were reusable, and whether Datastar introduced undesirable coupling.
+- [ ] Record limitations, unverified assumptions, and what would need to change for a Go backend.
+- [ ] Conclude with an evidence-based assessment of whether FastAPI and Datastar are worth taking forward.
+
+## Constraints and working approach
+
+- Follow existing repository guidance; use the existing Python toolchain and `uv`.
+- Consult current official documentation and supported APIs. Use only freely available, open-source Datastar functionality.
+- Bind to loopback by default and retain the existing read-only agent execution constraints.
+- Preserve the existing experiments and their behavior.
+- Avoid Node.js, frontend build tooling, additional JavaScript frameworks, databases, authentication frameworks, elaborate session management, speculative abstractions, and repository-wide refactoring.
+- Implement and verify each stage as a small, observable increment. Reconsider the approach if complexity grows beyond what is needed to answer the experimental question.

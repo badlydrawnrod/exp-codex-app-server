@@ -20,3 +20,18 @@ uv run --project /path/to/exp-codex-app-server \
 ```
 
 The target repository is used as the Codex thread's working directory.
+
+## Serve a sample review report
+
+Run the FastAPI experiment from this checkout. It serves a checked-in,
+illustrative `ReviewResult` through the existing HTML report renderer; it does
+not start a Codex review.
+
+```bash
+uv run --project /path/to/exp-codex-app-server \
+  /path/to/exp-codex-app-server/hacks/interactive_review_fastapi.py
+```
+
+Open <http://127.0.0.1:8000/>. The server binds to loopback by default. Use
+`--repo` to choose the repository used for source excerpts, `--review` to load
+another JSON `ReviewResult`, and `--theme system|light|dark` to select a theme.

@@ -10,7 +10,6 @@ from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import TextLexer, guess_lexer_for_filename
 from pygments.util import ClassNotFound
-
 from skill_discovery import discover_bundled_skills
 
 
@@ -271,7 +270,9 @@ async def run_review(repo_path: Path) -> ReviewResult:
     )
 
     async with AsyncCodex() as codex:
-        skills = await discover_bundled_skills(codex, repo_path, skills_dir, skill_names)
+        skills = await discover_bundled_skills(
+            codex, repo_path, skills_dir, skill_names
+        )
         thread = await codex.thread_start(
             model="gpt-6-luna",
             config={"model_reasoning_effort": "high"},

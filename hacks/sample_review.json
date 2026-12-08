@@ -1,0 +1,26 @@
+{
+  "summary": "This fixture demonstrates the report-serving interface. It is illustrative data, not a review of this repository.",
+  "reviewer_summaries": [
+    {
+      "reviewer": "sample-reviewer",
+      "summary": "The fixture exercises summary, attribution, severity, navigation, and source excerpt rendering."
+    }
+  ],
+  "findings": [
+    {
+      "title": "Illustrative finding for the report demo",
+      "severity": "medium",
+      "description": "This sample finding exists to show how a structured result appears in the browser; it does not describe a verified defect.",
+      "recommendation": "Replace the fixture with a validated ReviewResult when connecting a live review source.",
+      "reviewers": ["sample-reviewer"],
+      "locations": [
+        {
+          "path": "hacks/use_skills_html_highlighted.py",
+          "side": "head",
+          "start_line": 41,
+          "end_line": 44
+        }
+      ]
+    }
+  ]
+}
