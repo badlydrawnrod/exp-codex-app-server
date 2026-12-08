@@ -1,6 +1,6 @@
 # Experiment plan: Interactive reviews with FastAPI and Datastar
 
-**Status:** Stages 1, 2, and 3 complete; later stages have not started. This plan is the repository copy of the resumable goal.
+**Status:** Stages 1, 2, 3, and 4 complete; Stage 5 has not started. This plan is the repository copy of the resumable goal.
 
 ## Repository fit
 
@@ -68,11 +68,23 @@ heartbeat independent of Codex activity events.
 
 ### 4. Investigate practical behavior
 
-- [ ] Exercise normal completion and review failure.
-- [ ] Exercise cancellation if implemented.
-- [ ] Check browser refresh during a review, disconnection and reconnection, and attempts to start concurrent reviews.
-- [ ] Check that finding navigation remains comfortable as the interface updates.
-- [ ] Handle these cases predictably without unnecessary production infrastructure; add focused automated tests where useful.
+- [x] Exercise normal completion and review failure.
+- [x] Exercise cancellation if implemented.
+- [x] Check SSE disconnect cleanup and a fresh start after reconnect, and attempts to start concurrent reviews.
+- [x] Check that finding navigation remains consistent as the interface updates.
+- [x] Handle these cases predictably without unnecessary production infrastructure; add focused automated tests where useful.
+
+Stage 4 assessment: Four focused async lifecycle tests use a stub review operation
+to exercise completion, failure, cancellation, and an SSE client disconnect. A
+disconnect interrupts the SDK turn when available, cancels the review task, and
+releases the active-review lock, so refreshing or reconnecting starts from a
+clean idle page and can start a fresh review. A concurrent start receives HTTP
+409 while the first review remains active. The completion check verifies that
+the same finding IDs appear in sidebar navigation and the rendered report, and
+that severity counts match the validated findings. The disconnect test caught
+and fixed cleanup not running when a client disconnected during the initial SSE
+patches. These checks are app-level simulations: a live Codex run and an actual
+browser refresh/reconnect were not exercised.
 
 ### 5. Record what was learned
 

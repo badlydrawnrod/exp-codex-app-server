@@ -46,6 +46,9 @@ that validates as `ReviewResult`; the page shows reviewer summaries,
 attribution, locations, and highlighted source excerpts. **Cancel review**
 uses the SDK turn interrupt API. A second review cannot start while one is
 active. This requires a working local Codex SDK authentication/runtime setup.
+If the browser disconnects or refreshes during a run, the server interrupts the
+review and releases the active slot; reconnecting starts from the idle page and
+can start a new review.
 
 While a review runs, the elapsed counter updates once per second, including
 when Codex has not emitted a new activity event. When a run finishes, the live

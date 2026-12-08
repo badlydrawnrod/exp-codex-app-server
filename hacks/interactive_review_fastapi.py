@@ -143,10 +143,11 @@ async def review_events(
             await session.queue.put(("error", str(error)))
 
     task = asyncio.create_task(execute())
-    yield patch_signals(status="running", elapsedSeconds=0, activity="Starting review")
-    yield patch_elements("#review-status", status_panel("running", "Review running", 0))
-    yield patch_elements("#review-controls", controls(session.id, running=True))
+    stream_terminal = False
     try:
+        yield patch_signals(status="running", elapsedSeconds=0, activity="Starting review")
+        yield patch_elements("#review-status", status_panel("running", "Review running", 0))
+        yield patch_elements("#review-controls", controls(session.id, running=True))
         while True:
             try:
                 kind, payload = await asyncio.wait_for(session.queue.get(), timeout=1)
@@ -164,6 +165,7 @@ async def review_events(
                     status_panel("running", message, elapsed),
                 )
             elif kind == "complete":
+                stream_terminal = True
                 review = payload
                 navigation, report_document = render_report_parts(
                     review, repo_path, app.state.theme
@@ -186,6 +188,7 @@ async def review_events(
                 yield patch_elements("#review-document", report_document)
                 return
             elif kind == "cancelled":
+                stream_terminal = True
                 empty_review = ReviewResult(
                     summary="", reviewer_summaries=[], findings=[]
                 )
@@ -213,6 +216,7 @@ async def review_events(
                 )
                 return
             else:
+                stream_terminal = True
                 message = str(payload) or "Review failed; see server logs for details"
                 empty_review = ReviewResult(
                     summary="", reviewer_summaries=[], findings=[]
@@ -236,6 +240,19 @@ async def review_events(
                 )
                 return
     finally:
+        # A dropped SSE connection abandons this review. Interrupt the SDK
+        # turn before cancelling its consumer so it does not keep running
+        # after the page has gone away. It may have completed while its final
+        # queue item was waiting to be rendered; interrupt is best-effort then.
+        if (
+            not stream_terminal
+            and session.turn is not None
+            and not session.cancel_requested
+        ):
+            try:
+                await session.turn.interrupt()
+            except Exception:
+                pass
         if not task.done():
             task.cancel()
         try:
