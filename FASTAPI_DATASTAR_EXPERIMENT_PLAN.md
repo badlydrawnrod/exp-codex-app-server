@@ -1,6 +1,6 @@
 # Experiment plan: Interactive reviews with FastAPI and Datastar
 
-**Status:** Stages 1 and 2 complete; later stages have not started. This plan is the repository copy of the resumable goal.
+**Status:** Stages 1, 2, and 3 complete; later stages have not started. This plan is the repository copy of the resumable goal.
 
 ## Repository fit
 
@@ -43,11 +43,28 @@ reactive display signals; the server determines the sequence and rendered conten
 
 ### 3. Connect the existing Codex review experiment
 
-- [ ] Replace the simulated event source with the existing asynchronous Codex review implementation.
-- [ ] Support reviewer selection, review scopes already demonstrated by the experiments, starting a review, observing agent activity, viewing validated findings, and starting another review.
-- [ ] Investigate cancellation if the existing SDK supports it cleanly.
-- [ ] Preserve structured-output validation and reviewer attribution. Show findings only as validated domain objects, not incomplete streamed fragments.
-- [ ] Keep review operations independent of FastAPI, Datastar, and HTML presentation where practical. Treat Datastar events as presentation concerns.
+- [x] Replace the simulated event source with the existing asynchronous Codex review implementation.
+- [x] Support reviewer selection, review scopes already demonstrated by the experiments, starting a review, observing agent activity, viewing validated findings, and starting another review.
+- [x] Investigate cancellation if the existing SDK supports it cleanly.
+- [x] Preserve structured-output validation and reviewer attribution. Show findings only as validated domain objects, not incomplete streamed fragments.
+- [x] Keep review operations independent of FastAPI, Datastar, and HTML presentation where practical. Treat Datastar events as presentation concerns.
+
+Stage 3 assessment: The server now runs the existing bundled Grug and Skeptic
+reviewers in a read-only Codex sandbox, with repository-wide and current-change
+scope choices. The review runner lives in `hacks/review_operation.py` and
+receives activity and turn callbacks; FastAPI translates activity and validated
+domain results into Datastar SSE patches. The SDK exposes `AsyncTurnHandle.interrupt()`,
+so a cancel control is implemented. Concurrent starts receive HTTP 409 while
+one run is active. Structured output is validated as `ReviewResult` before any
+findings are rendered. The real Codex run was not exercised as part of this
+increment; failure, disconnect, refresh, reconnection, and cancellation behavior
+remain for Stage 4. Completed reviews replace the full report document and
+navigation through the shared renderer; failures and cancellations clear the
+findings list and replace the document with a terminal message. The temporary
+sample fixture was removed once the live review path was connected; the page
+now starts with an empty report.
+The elapsed counter is bound to a Datastar signal and receives a one-second
+heartbeat independent of Codex activity events.
 
 ### 4. Investigate practical behavior
 

@@ -105,7 +105,10 @@ def render_excerpt(repo_path: Path, location: SourceLocation) -> str:
 
 
 def render_report(
-    review: ReviewResult, repo_path: Path, theme: str, interactive: bool = False
+    review: ReviewResult,
+    repo_path: Path,
+    theme: str,
+    interactive: bool = False,
 ) -> str:
     findings = sorted(
         review.findings, key=lambda finding: SEVERITY_RANK[finding.severity]
@@ -212,11 +215,6 @@ def render_report(
             severity: sum(finding.severity == severity for finding in findings)
             for severity in ("high", "medium", "low")
         }
-        count_expression = (
-            f"$severity == 'all' ? {len(findings)} : "
-            f"$severity == 'high' ? {counts['high']} : "
-            f"$severity == 'medium' ? {counts['medium']} : {counts['low']}"
-        )
         datastar_script = (
             '<script type="module" '
             'src="/static/datastar-v1.0.4.js">'
@@ -224,8 +222,14 @@ def render_report(
         )
         interactive_attrs = (
             'data-signals="{severity: \'all\', selectedFinding: \'\', '
-            'status: \'idle\', elapsedSeconds: 0, activity: \'Waiting to start\'}" '
-            f'data-computed:visible-count="{count_expression}"'
+            'status: \'idle\', elapsedSeconds: 0, activity: \'Waiting to start\', '
+            'reviewers: {grug: true, skeptic: true}, '
+            f'reviewScope: \'repository\', findingCounts: {{all: {len(findings)}, '
+            f'high: {counts["high"]}, medium: {counts["medium"]}, '
+            f'low: {counts["low"]}}}}}" '
+            'data-computed:visible-count="$severity == \'all\' ? '
+            '$findingCounts.all : $severity == \'high\' ? $findingCounts.high : '
+            '$severity == \'medium\' ? $findingCounts.medium : $findingCounts.low"'
         )
         filter_controls = "".join(
             f'<button type="button" data-on:click="$severity = \'{severity}\'; '
@@ -251,19 +255,26 @@ def render_report(
         )
         finding_count = '<span data-text="$visibleCount">' + str(len(findings)) + "</span>"
         progress_panel = (
-            '<section class="progress-box" aria-label="Simulated review progress">'
-            '<h2>Review progress experiment</h2>'
+            '<section class="progress-box" aria-label="Codex review progress">'
+            '<h2>Codex review</h2>'
             '<div id="review-status" class="review-status" role="status">'
-            'Waiting to start · 0s elapsed <span class="status-label">(idle)</span>'
+            'Waiting to start · <span data-text="$elapsedSeconds">0</span>s elapsed '
+            '<span class="status-label">(idle)</span>'
             '</div>'
             '<p class="activity"><strong>Agent activity:</strong> '
             '<span data-text="$activity">Waiting to start</span></p>'
+            '<fieldset class="review-options" data-show="$status == \'idle\' || $status == \'complete\' || $status == \'failed\' || $status == \'cancelled\'">'
+            '<legend>Reviewers</legend>'
+            '<label><input type="checkbox" data-bind:reviewers.grug> Grug</label>'
+            '<label><input type="checkbox" data-bind:reviewers.skeptic> Skeptic</label>'
+            '<label class="scope-label">Scope '
+            '<select data-bind:reviewScope><option value="repository">Entire repository</option>'
+            '<option value="current_changes">Current changes</option></select></label>'
+            '</fieldset>'
             '<div id="review-controls" class="review-controls">'
-            '<button type="button" data-on:click="@get(\'/events\')">'
-            'Start simulated review</button></div>'
-            '<div id="review-results" class="review-results" aria-live="polite">'
-            '<p class="empty">Results will appear when the simulation completes.</p>'
-            '</div></section>'
+            '<button type="button" data-on:click="@post(\'/reviews\')">'
+            'Start review</button></div>'
+            '</section>'
         )
     else:
         datastar_script = ""
@@ -304,11 +315,13 @@ def render_report(
     .review-status {{ margin: .5rem 0; font-weight: 650; }}
     .status-label {{ color: var(--muted); font-weight: 400; }}
     .activity {{ margin: .5rem 0; }}
+    .review-options {{ display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .75rem 0; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 8px; }}
+    .review-options legend {{ padding: 0 .3rem; font-weight: 600; }}
+    .review-options label {{ white-space: nowrap; }}
+    .scope-label {{ display: flex; align-items: center; gap: .4rem; }}
+    .scope-label select {{ padding: .3rem; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 5px; font: inherit; }}
     .review-controls button {{ padding: .45rem .7rem; color: var(--paper); background: var(--link); border: 1px solid var(--link); border-radius: 6px; font: inherit; cursor: pointer; }}
     .review-controls button:disabled {{ opacity: .65; cursor: wait; }}
-    .review-results {{ margin-top: 1rem; }}
-    .review-results:empty {{ display: none; }}
-    .review-results li {{ margin: .5rem 0; }}
     main {{ min-width: 0; }}
     header, .reviewer-box, .finding {{ padding: 1.5rem; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }}
     header {{ margin-bottom: 1.5rem; }}
@@ -343,12 +356,15 @@ def render_report(
 <body id="top" class="theme-{escape(theme)}">
   <div class="layout" {interactive_attrs}>
     <aside aria-label="Findings navigation">
-      <h2>Findings ({finding_count})</h2>
-      {filter_controls}
-      <ol>{nav_html}</ol>
+      <div id="findings-navigation">
+        <h2>Findings ({finding_count})</h2>
+        {filter_controls}
+        <ol>{nav_html}</ol>
+      </div><!-- findings-navigation -->
     </aside>
     <main>
       {progress_panel}
+      <div id="review-document" aria-live="polite">
       <header>
         <h1>Repository review</h1>
         <p class="repo">{repo_label}</p>
@@ -364,6 +380,7 @@ def render_report(
         {findings_html}
         {empty_state}
       </section>
+      </div><!-- review-document -->
     </main>
   </div>
 </body>

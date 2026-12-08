@@ -21,11 +21,10 @@ uv run --project /path/to/exp-codex-app-server \
 
 The target repository is used as the Codex thread's working directory.
 
-## Serve a sample review report
+## Run an interactive review server
 
-Run the FastAPI experiment from this checkout. It serves a checked-in,
-illustrative `ReviewResult` through the existing HTML report renderer; it does
-not start a Codex review.
+Run the FastAPI experiment from this checkout. It starts with an empty report
+and lets you run the bundled Codex reviewers from the page.
 
 ```bash
 uv run --project /path/to/exp-codex-app-server \
@@ -33,14 +32,24 @@ uv run --project /path/to/exp-codex-app-server \
 ```
 
 Open <http://127.0.0.1:8000/>. The server binds to loopback by default. Use
-`--repo` to choose the repository used for source excerpts, `--review` to load
-another JSON `ReviewResult`, and `--theme system|light|dark` to select a theme.
+`--repo` to choose the repository to review and render source excerpts, and
+`--theme system|light|dark` to select a theme.
 The interactive report serves the pinned Datastar v1.0.4 runtime locally from
 `hacks/static/`; its MIT license is included alongside the bundle.
 
-The report also has a **Start simulated review** control. It streams a short
-server-side review lifecycle over Datastar SSE, updating status, elapsed time,
-agent activity, controls, and the fixture results. This is a presentation demo;
-it does not run the Codex review experiment. Datastar signals and HTML patches
-handle the interaction without custom browser JavaScript or a separate
-client-side application state store.
+The report also connects the existing Codex review experiment. Select Grug,
+Skeptic, or both, then choose the whole repository or current staged, unstaged,
+and relevant untracked changes. **Start review** streams real Codex activity
+over Datastar SSE. The operation uses a read-only sandbox and the selected
+bundled skills. Findings appear only after the SDK returns a complete response
+that validates as `ReviewResult`; the page shows reviewer summaries,
+attribution, locations, and highlighted source excerpts. **Cancel review**
+uses the SDK turn interrupt API. A second review cannot start while one is
+active. This requires a working local Codex SDK authentication/runtime setup.
+
+While a review runs, the elapsed counter updates once per second, including
+when Codex has not emitted a new activity event. When a run finishes, the live
+report fills the page using the shared report renderer, navigation, and severity
+counts; failures and cancellations show a terminal report and an empty findings
+list. Datastar handles controls, status, activity, and report patches without
+custom browser JavaScript or a separate client-side application state store.
