@@ -53,6 +53,11 @@ class ReviewSession:
     repo_path: Path | None = None
     started_at: float = field(default_factory=time.monotonic)
     queue: asyncio.Queue[tuple[str, object]] = field(default_factory=asyncio.Queue)
+    trace_items: dict[int, dict[str, object]] = field(default_factory=dict)
+    trace_order: list[int] = field(default_factory=list)
+    trace_item_ids: dict[str, int] = field(default_factory=dict)
+    trace_output: dict[int, str] = field(default_factory=dict)
+    next_trace_id: int = 0
     turn: object | None = None
     cancel_requested: bool = False
 
@@ -150,6 +155,9 @@ async def review_events(
     async def on_activity(message: str) -> None:
         await session.queue.put(("activity", message))
 
+    async def on_trace(event: dict[str, object]) -> None:
+        await session.queue.put(("trace", event))
+
     async def on_turn(turn: object) -> None:
         session.turn = turn
         if session.cancel_requested:
@@ -158,7 +166,12 @@ async def review_events(
     async def execute() -> None:
         try:
             result = await run_review(
-                target_repo, session.reviewers, session.scope, on_activity, on_turn
+                target_repo,
+                session.reviewers,
+                session.scope,
+                on_activity,
+                on_turn,
+                on_trace,
             )
             await session.queue.put(("complete", result))
         except ReviewInterrupted as error:
@@ -169,9 +182,15 @@ async def review_events(
     task = asyncio.create_task(execute())
     stream_terminal = False
     try:
-        yield patch_signals(status="running", elapsedSeconds=0, activity="Starting review")
-        yield patch_elements("#review-status", status_panel("running", "Review running", 0))
+        starting_activity = f"Starting review in {target_repo}"
+        yield patch_signals(
+            status="running", elapsedSeconds=0, activity=starting_activity
+        )
+        yield patch_elements(
+            "#review-status", status_panel("running", starting_activity, 0)
+        )
         yield patch_elements("#review-controls", controls(session.id, running=True))
+        yield patch_elements("#review-document", trace_document(target_repo))
         while True:
             try:
                 kind, payload = await asyncio.wait_for(session.queue.get(), timeout=1)
@@ -188,6 +207,41 @@ async def review_events(
                     "#review-status",
                     status_panel("running", message, elapsed),
                 )
+            elif kind == "trace":
+                trace_event = payload
+                if isinstance(trace_event, dict):
+                    trace_kind = trace_event.get("kind")
+                    if trace_kind == "item":
+                        item_id = str(trace_event.get("item_id", ""))
+                        trace_id = session.trace_item_ids.get(item_id)
+                        if trace_event.get("status") == "running" or trace_id is None:
+                            trace_id = session.next_trace_id
+                            session.next_trace_id += 1
+                            session.trace_item_ids[item_id] = trace_id
+                            session.trace_order.append(trace_id)
+                        session.trace_items[trace_id] = dict(trace_event)
+                        session.trace_items[trace_id]["trace_id"] = trace_id
+                        if trace_event.get("status") == "completed":
+                            output = str(trace_event.get("output", ""))
+                            session.trace_output[trace_id] = output[-MAX_TRACE_OUTPUT_CHARS:]
+                            session.trace_items[trace_id]["output"] = session.trace_output[trace_id]
+                        yield patch_elements(
+                            "#review-events", render_trace_items(session)
+                        )
+                    elif trace_kind == "output_delta":
+                        item_id = str(trace_event.get("item_id", ""))
+                        trace_id = session.trace_item_ids.get(item_id)
+                        if trace_id is not None:
+                            output = session.trace_output.get(trace_id, "")
+                            output += str(trace_event.get("text", ""))
+                            if len(output) > MAX_TRACE_OUTPUT_CHARS:
+                                output = "… earlier output omitted …\n" + output[-MAX_TRACE_OUTPUT_CHARS:]
+                            session.trace_output[trace_id] = output
+                            if trace_id in session.trace_order[-MAX_VISIBLE_TRACE_ITEMS:]:
+                                yield patch_elements(
+                                    f"#trace-output-{trace_id}",
+                                    trace_output_html(output, trace_id),
+                                )
             elif kind == "complete":
                 stream_terminal = True
                 review = payload
@@ -292,14 +346,96 @@ def patch_signals(**signals: object) -> str:
     return f"event: datastar-patch-signals\ndata: signals {payload}\n\n"
 
 
-def patch_elements(selector: str, html: str) -> str:
+MAX_VISIBLE_TRACE_ITEMS = 100
+MAX_TRACE_OUTPUT_CHARS = 20_000
+
+
+def patch_elements(selector: str, html: str, mode: str = "outer") -> str:
     lines = [
         "event: datastar-patch-elements",
         f"data: selector {selector}",
-        "data: mode outer",
+        f"data: mode {mode}",
     ]
     lines.extend(f"data: elements {line}" for line in html.splitlines())
     return "\n".join(lines) + "\n\n"
+
+
+def trace_document(repo_path: Path) -> str:
+    return (
+        '<div id="review-document" aria-live="polite">'
+        '<header><h1>Live review activity</h1>'
+        f'<p class="repo">{escape(str(repo_path))}</p>'
+        '<p class="muted">Tool calls and their output appear here as the review runs.</p></header>'
+        '<section class="trace-box"><ol id="review-events" class="trace-events">'
+        '<li class="empty">Waiting for Codex events…</li>'
+        '</ol></section></div><!-- review-document -->'
+    )
+
+
+def render_trace_items(session: ReviewSession) -> str:
+    visible_ids = session.trace_order[-MAX_VISIBLE_TRACE_ITEMS:]
+    cards = "".join(
+        render_trace_item(session.trace_items[trace_id], trace_id)
+        for trace_id in visible_ids
+        if trace_id in session.trace_items
+    )
+    if not cards:
+        cards = '<li class="empty">Waiting for Codex events…</li>'
+    return f'<ol id="review-events" class="trace-events">{cards}</ol>'
+
+
+def render_trace_item(item: dict[str, object], trace_id: int) -> str:
+    item_type = str(item.get("type", "Codex event"))
+    status = str(item.get("status", "running"))
+    if item_type == "commandExecution":
+        title = f"Command: {item.get('command', '')}"
+        details = f'<p class="trace-meta">Working directory: <code>{escape(str(item.get("cwd", "")))}</code></p>'
+    elif item_type == "mcpToolCall":
+        title = f"Tool: {item.get('tool', 'MCP tool')}"
+        details = trace_pre("Arguments", str(item.get("arguments", "")))
+    elif item_type == "dynamicToolCall":
+        title = f"Tool: {item.get('tool', 'Dynamic tool')}"
+        details = trace_pre("Arguments", str(item.get("arguments", "")))
+    elif item_type == "webSearch":
+        title = f"Web search: {item.get('query', '')}"
+        details = ""
+    elif item_type == "fileChange":
+        title = "File change"
+        details = ""
+    elif item_type == "agentMessage":
+        title = "Preparing structured review result"
+        details = ""
+    else:
+        title = f"Codex activity: {item_type}"
+        details = ""
+    output = str(item.get("output", ""))
+    if output:
+        details += trace_output_html(output, trace_id)
+    elif item_type in ("commandExecution", "mcpToolCall", "dynamicToolCall", "webSearch", "fileChange"):
+        details += trace_output_html("", trace_id)
+    exit_code = item.get("exit_code")
+    result_label = f" · exit {exit_code}" if exit_code is not None else ""
+    return (
+        '<li class="trace-event">'
+        f'<details {"open" if status == "running" else ""}>'
+        f'<summary><span class="trace-status">{escape(status)}</span> '
+        f'{escape(title)}<span class="status-label">{escape(result_label)}</span></summary>'
+        f'{details}</details></li>'
+    )
+
+
+def trace_pre(label: str, value: str) -> str:
+    if not value:
+        return ""
+    return f'<p class="trace-meta"><strong>{escape(label)}</strong></p><pre><code>{escape(value)}</code></pre>'
+
+
+def trace_output_html(value: str, trace_id: int | None = None) -> str:
+    output = value[-MAX_TRACE_OUTPUT_CHARS:]
+    if value and len(value) > MAX_TRACE_OUTPUT_CHARS:
+        output = "… earlier output omitted …\n" + output
+    element_id = f' id="trace-output-{trace_id}"' if trace_id is not None else ""
+    return f'<pre class="trace-output"{element_id}><code>{escape(output) or "(no output)"}</code></pre>'
 
 
 def status_panel(status: str, label: str, elapsed: int) -> str:

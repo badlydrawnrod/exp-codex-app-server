@@ -81,13 +81,20 @@ def render_excerpt(repo_path: Path, location: SourceLocation) -> str:
     excerpt_lines = source_lines[excerpt_start - 1 : excerpt_end]
     excerpt_text = "\n".join(excerpt_lines)
     try:
-        lexer = guess_lexer_for_filename(location.path, excerpt_text)
+        lexer = guess_lexer_for_filename(
+            location.path, excerpt_text, stripnl=False, ensurenl=False
+        )
     except ClassNotFound:
-        lexer = TextLexer()
+        lexer = TextLexer(stripnl=False, ensurenl=False)
     formatter = HtmlFormatter(nowrap=True, style="monokai")
     highlighted_lines = highlight(excerpt_text, lexer, formatter).split("\n")
-    while len(highlighted_lines) > len(excerpt_lines) and highlighted_lines[-1] == "":
-        highlighted_lines.pop()
+    # Lexers normally preserve line breaks with the options above. Keep report
+    # rendering resilient if a lexer still changes the number of output lines.
+    highlighted_lines = highlighted_lines[: len(excerpt_lines)]
+    if len(highlighted_lines) < len(excerpt_lines):
+        highlighted_lines.extend(
+            escape(line) for line in excerpt_lines[len(highlighted_lines) :]
+        )
 
     rendered_lines = []
     for line_number in range(excerpt_start, excerpt_end + 1):
@@ -270,10 +277,11 @@ def render_report(
             '<label><input type="checkbox" data-bind:reviewers.grug> Grug</label>'
             '<label><input type="checkbox" data-bind:reviewers.skeptic> Skeptic</label>'
             '<label class="scope-label">Scope '
-            '<select data-bind:reviewScope><option value="repository">Entire repository</option>'
+            '<select data-bind:review-scope><option value="repository">Entire repository</option>'
             '<option value="current_changes">Current changes</option></select></label>'
             '<label class="path-label">Repository or directory path'
-            '<input type="text" data-bind:repoPath autocomplete="off" spellcheck="false"></label>'
+            f'<input type="text" data-bind:repo-path value="{escape(str(repo_path), quote=True)}" '
+            'autocomplete="off" spellcheck="false"></label>'
             '<p class="option-help">Use an absolute path or a path beginning with ~. '
             'The field starts with the directory used to launch this server.</p>'
             '</fieldset>'
@@ -339,6 +347,14 @@ def render_report(
     .repo, .muted, .excerpt-note {{ color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }}
     .reviewer-box {{ margin-bottom: 1.5rem; }}
     .reviewer-summaries li {{ margin: .5rem 0; }}
+    .trace-box {{ padding: 1.25rem; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }}
+    .trace-events {{ margin: 0; padding-left: 1.5rem; }}
+    .trace-event {{ margin: 0 0 .8rem; padding: .8rem 1rem; background: var(--wash); border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }}
+    .trace-event summary {{ cursor: pointer; font-weight: 650; }}
+    .trace-status {{ display: inline-block; min-width: 5.5rem; margin-right: .35rem; color: var(--muted); font-size: .82rem; text-transform: uppercase; }}
+    .trace-meta {{ margin: .65rem 0 .25rem; color: var(--muted); font-size: .9rem; }}
+    .trace-event pre {{ margin-top: .5rem; }}
+    .trace-event .trace-output {{ max-height: 24rem; }}
     .finding {{ margin: 1rem 0; scroll-margin-top: 1rem; }}
     .finding.selected {{ border-color: var(--link); outline: 2px solid var(--affected-bg); }}
     .finding h3 {{ margin: .35rem 0; font-size: 1.25rem; }}

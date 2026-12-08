@@ -53,10 +53,12 @@ review and releases the active slot; reconnecting starts from the idle page and
 can start a new review.
 
 While a review runs, the elapsed counter updates once per second, including
-when Codex has not emitted a new activity event. When a run finishes, the live
-report fills the page using the shared report renderer, navigation, and severity
+when Codex has not emitted a new activity event. The main panel shows a live
+trace of command calls and streamed output, plus completed tool calls and
+results; long output is capped for display. When a run finishes, the validated
+report fills the panel using the shared report renderer, navigation, and severity
 counts; failures and cancellations show a terminal report and an empty findings
-list. Datastar handles controls, status, activity, and report patches without
+list. Datastar handles controls, status, trace, and report patches without
 custom browser JavaScript or a separate client-side application state store.
 
 ### What this experiment demonstrates

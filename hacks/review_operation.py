@@ -1,6 +1,7 @@
 """Run a read-only Codex review and return only validated domain results."""
 
 import asyncio
+import json
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Literal
@@ -13,6 +14,7 @@ from use_skills_html_highlighted import ReviewResult, review_schema
 ReviewerName = Literal["grug-review", "skeptic-review"]
 ReviewScope = Literal["repository", "current_changes"]
 ActivityCallback = Callable[[str], Awaitable[None]]
+TraceCallback = Callable[[dict[str, object]], Awaitable[None]]
 TurnCallback = Callable[[object], Awaitable[None]]
 REVIEWERS: dict[ReviewerName, str] = {
     "grug-review": "Grug",
@@ -30,6 +32,7 @@ async def run_review(
     scope: ReviewScope,
     on_activity: ActivityCallback,
     on_turn: TurnCallback,
+    on_trace: TraceCallback,
 ) -> ReviewResult:
     """Run selected bundled reviewers in Codex's read-only sandbox."""
     skills_dir = Path(__file__).resolve().parent / "skills"
@@ -70,11 +73,25 @@ async def run_review(
 
         final_response = None
         async for event in turn.stream():
+            if event.method in (
+                "item/commandExecution/outputDelta",
+                "commandExecution/outputDelta",
+            ):
+                await on_trace(
+                    {
+                        "kind": "output_delta",
+                        "item_id": event.payload.item_id,
+                        "text": event.payload.delta,
+                    }
+                )
+                continue
+
             match event.method:
                 case "turn/started":
                     await on_activity("Codex review turn started")
                 case "item/started":
                     item = event.payload.item.root
+                    await on_trace(trace_item(item, "running"))
                     activity = {
                         "commandExecution": "Inspecting repository files",
                         "agentMessage": "Preparing the structured review",
@@ -84,6 +101,7 @@ async def run_review(
                     await on_activity(activity)
                 case "item/completed":
                     item = event.payload.item.root
+                    await on_trace(trace_item(item, "completed"))
                     if item.type == "agentMessage":
                         final_response = item.text
                         await on_activity("Structured response received; validating it")
@@ -100,3 +118,53 @@ async def run_review(
         raise RuntimeError("Codex completed without a structured review response")
     # Findings are returned only after full structured-output validation.
     return ReviewResult.model_validate_json(final_response)
+
+
+def trace_item(item: object, status: str) -> dict[str, object]:
+    """Project public tool lifecycle items into a display-safe event record."""
+    item_type = str(getattr(item, "type", "unknown"))
+    record: dict[str, object] = {
+        "kind": "item",
+        "item_id": str(getattr(item, "id", "")),
+        "type": item_type,
+        "status": status,
+    }
+    if item_type == "commandExecution":
+        record.update(
+            command=getattr(item, "command", ""),
+            cwd=str(getattr(item, "cwd", "")),
+            output=getattr(item, "aggregated_output", "") or "",
+            exit_code=getattr(item, "exit_code", None),
+        )
+    elif item_type == "mcpToolCall":
+        record.update(
+            tool=f"{getattr(item, 'server', 'tool')}.{getattr(item, 'tool', 'call')}",
+            arguments=json_text(getattr(item, "arguments", None)),
+            output=json_text(getattr(item, "result", None) or getattr(item, "error", None)),
+        )
+    elif item_type == "webSearch":
+        record.update(
+            query=getattr(item, "query", ""),
+            output=json_text(getattr(item, "results", None) or ""),
+        )
+    elif item_type == "fileChange":
+        record.update(
+            output=json_text(getattr(item, "changes", None) or ""),
+        )
+    elif item_type == "dynamicToolCall":
+        record.update(
+            tool=getattr(item, "tool", "Tool call"),
+            arguments=json_text(getattr(item, "arguments", None)),
+            output=json_text(getattr(item, "content_items", None) or ""),
+        )
+    return record
+
+
+def json_text(value: object) -> str:
+    if isinstance(value, str):
+        return value
+    if value is None:
+        return ""
+    if hasattr(value, "model_dump"):
+        value = value.model_dump(mode="json")
+    return json.dumps(value, ensure_ascii=False, default=str, indent=2)
