@@ -223,7 +223,8 @@ def render_report(
             "</script>"
         )
         interactive_attrs = (
-            'data-signals="{severity: \'all\', selectedFinding: \'\'}" '
+            'data-signals="{severity: \'all\', selectedFinding: \'\', '
+            'status: \'idle\', elapsedSeconds: 0, activity: \'Waiting to start\'}" '
             f'data-computed:visible-count="{count_expression}"'
         )
         filter_controls = "".join(
@@ -249,12 +250,28 @@ def render_report(
             "No findings at this severity.</p>"
         )
         finding_count = '<span data-text="$visibleCount">' + str(len(findings)) + "</span>"
+        progress_panel = (
+            '<section class="progress-box" aria-label="Simulated review progress">'
+            '<h2>Review progress experiment</h2>'
+            '<div id="review-status" class="review-status" role="status">'
+            'Waiting to start · 0s elapsed <span class="status-label">(idle)</span>'
+            '</div>'
+            '<p class="activity"><strong>Agent activity:</strong> '
+            '<span data-text="$activity">Waiting to start</span></p>'
+            '<div id="review-controls" class="review-controls">'
+            '<button type="button" data-on:click="@get(\'/events\')">'
+            'Start simulated review</button></div>'
+            '<div id="review-results" class="review-results" aria-live="polite">'
+            '<p class="empty">Results will appear when the simulation completes.</p>'
+            '</div></section>'
+        )
     else:
         datastar_script = ""
         interactive_attrs = ""
         filter_controls = ""
         empty_state = ""
         finding_count = str(len(findings))
+        progress_panel = ""
 
     return f"""<!doctype html>
 <html lang="en">
@@ -282,6 +299,16 @@ def render_report(
     .filter-controls {{ display: flex; flex-wrap: wrap; gap: .35rem; margin: .75rem 0 1rem; }}
     .filter-controls button {{ padding: .35rem .55rem; color: var(--ink); background: var(--wash); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: .85rem; cursor: pointer; }}
     .filter-controls button.filter-active {{ color: var(--paper); background: var(--link); border-color: var(--link); }}
+    .progress-box {{ margin-bottom: 1.5rem; padding: 1.25rem 1.5rem; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }}
+    .progress-box h2 {{ margin-top: 0; }}
+    .review-status {{ margin: .5rem 0; font-weight: 650; }}
+    .status-label {{ color: var(--muted); font-weight: 400; }}
+    .activity {{ margin: .5rem 0; }}
+    .review-controls button {{ padding: .45rem .7rem; color: var(--paper); background: var(--link); border: 1px solid var(--link); border-radius: 6px; font: inherit; cursor: pointer; }}
+    .review-controls button:disabled {{ opacity: .65; cursor: wait; }}
+    .review-results {{ margin-top: 1rem; }}
+    .review-results:empty {{ display: none; }}
+    .review-results li {{ margin: .5rem 0; }}
     main {{ min-width: 0; }}
     header, .reviewer-box, .finding {{ padding: 1.5rem; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }}
     header {{ margin-bottom: 1.5rem; }}
@@ -321,6 +348,7 @@ def render_report(
       <ol>{nav_html}</ol>
     </aside>
     <main>
+      {progress_panel}
       <header>
         <h1>Repository review</h1>
         <p class="repo">{repo_label}</p>

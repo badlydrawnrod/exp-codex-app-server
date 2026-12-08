@@ -1,6 +1,6 @@
 # Experiment plan: Interactive reviews with FastAPI and Datastar
 
-**Status:** Stage 1 complete; later stages have not started. This plan is the repository copy of the resumable goal.
+**Status:** Stages 1 and 2 complete; later stages have not started. This plan is the repository copy of the resumable goal.
 
 ## Repository fit
 
@@ -30,10 +30,16 @@ Explore whether FastAPI and Datastar provide a simple, effective foundation for 
 
 ### 2. Explore asynchronous updates
 
-- [ ] Add a small simulated or recorded review-event sequence; do not build a review engine.
-- [ ] Use Datastar SSE to update review status, elapsed time, agent activity, available controls, and results.
-- [ ] Demonstrate server-rendered HTML patches and reactive signals where appropriate.
-- [ ] Assess whether this avoids custom JavaScript and duplicated browser-side application state.
+- [x] Add a small simulated or recorded review-event sequence; do not build a review engine.
+- [x] Use Datastar SSE to update review status, elapsed time, agent activity, available controls, and results.
+- [x] Demonstrate server-rendered HTML patches and reactive signals where appropriate.
+- [x] Assess whether this avoids custom JavaScript and duplicated browser-side application state.
+
+Stage 2 assessment: The lifecycle is a short server-side timeline streamed as Datastar
+SSE. Signal patches update agent activity and mirror lifecycle values; HTML patches
+render status, controls, and validated sample results. No custom browser JavaScript or
+second browser-side application store was needed. The browser holds only Datastar's
+reactive display signals; the server determines the sequence and rendered content.
 
 ### 3. Connect the existing Codex review experiment
 
