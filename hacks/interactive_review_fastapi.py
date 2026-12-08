@@ -8,6 +8,7 @@ from pathlib import Path
 import uvicorn
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 
 HACKS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = HACKS_DIR.parent
@@ -31,10 +32,15 @@ def create_app(
     review = load_review(review_path)
     resolved_repo = repo_path.expanduser().resolve()
     app = FastAPI(title="Interactive review report")
+    app.mount(
+        "/static",
+        StaticFiles(directory=HACKS_DIR / "static"),
+        name="static",
+    )
 
     @app.get("/", response_class=HTMLResponse)
     def report() -> str:
-        return render_report(review, resolved_repo, theme)
+        return render_report(review, resolved_repo, theme, interactive=True)
 
     return app
 

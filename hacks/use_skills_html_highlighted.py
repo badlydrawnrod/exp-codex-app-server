@@ -104,7 +104,9 @@ def render_excerpt(repo_path: Path, location: SourceLocation) -> str:
     return '<pre><code class="highlight">' + "".join(rendered_lines) + "</code></pre>"
 
 
-def render_report(review: ReviewResult, repo_path: Path, theme: str) -> str:
+def render_report(
+    review: ReviewResult, repo_path: Path, theme: str, interactive: bool = False
+) -> str:
     findings = sorted(
         review.findings, key=lambda finding: SEVERITY_RANK[finding.severity]
     )
@@ -154,12 +156,38 @@ def render_report(review: ReviewResult, repo_path: Path, theme: str) -> str:
                 "</section>"
             )
 
+        nav_visibility = (
+            f' data-show="$severity == \'all\' || $severity == \'{severity}\'"'
+            if interactive
+            else ""
+        )
+        nav_selection = (
+            f' data-class:selected="$selectedFinding == \'{finding_id}\'"'
+            if interactive
+            else ""
+        )
+        nav_click = (
+            f' data-on:click="$selectedFinding = \'{finding_id}\'"'
+            if interactive
+            else ""
+        )
         nav_items.append(
-            f'<li><a href="#{finding_id}"><span class="badge {severity}">{severity}</span> '
-            f"{title}</a></li>"
+            f"<li{nav_visibility}><a href=\"#{finding_id}\"{nav_selection}{nav_click}>"
+            f'<span class="badge {severity}">{severity}</span> {title}</a></li>'
+        )
+        finding_visibility = (
+            f' data-show="$severity == \'all\' || $severity == \'{severity}\'"'
+            if interactive
+            else ""
+        )
+        finding_selection = (
+            f' data-class:selected="$selectedFinding == \'{finding_id}\'"'
+            if interactive
+            else ""
         )
         finding_sections.append(
-            f'<article class="finding" id="{finding_id}">'
+            f'<article class="finding" id="{finding_id}"'
+            f"{finding_visibility}{finding_selection}>"
             f'<p class="eyebrow"><span class="badge {severity}">{severity}</span> '
             f"Finding {index}</p>"
             f"<h3>{title}</h3>"
@@ -179,6 +207,54 @@ def render_report(review: ReviewResult, repo_path: Path, theme: str) -> str:
     repo_label = escape(str(repo_path))
     findings_html = "".join(finding_sections) or '<p class="empty">No findings.</p>'
     nav_html = "".join(nav_items) or '<li class="empty">No findings</li>'
+    if interactive:
+        counts = {
+            severity: sum(finding.severity == severity for finding in findings)
+            for severity in ("high", "medium", "low")
+        }
+        count_expression = (
+            f"$severity == 'all' ? {len(findings)} : "
+            f"$severity == 'high' ? {counts['high']} : "
+            f"$severity == 'medium' ? {counts['medium']} : {counts['low']}"
+        )
+        datastar_script = (
+            '<script type="module" '
+            'src="/static/datastar-v1.0.4.js">'
+            "</script>"
+        )
+        interactive_attrs = (
+            'data-signals="{severity: \'all\', selectedFinding: \'\'}" '
+            f'data-computed:visible-count="{count_expression}"'
+        )
+        filter_controls = "".join(
+            f'<button type="button" data-on:click="$severity = \'{severity}\'; '
+            f'$selectedFinding = \'\'" '
+            f'data-class:filter-active="$severity == \'{severity}\'" '
+            f'data-attr:aria-pressed="$severity == \'{severity}\'">'
+            f"{label} ({count})</button>"
+            for severity, label, count in (
+                ("all", "All", len(findings)),
+                ("high", "High", counts["high"]),
+                ("medium", "Medium", counts["medium"]),
+                ("low", "Low", counts["low"]),
+            )
+        )
+        filter_controls = (
+            '<div class="filter-controls" aria-label="Filter findings by severity">'
+            + filter_controls
+            + "</div>"
+        )
+        empty_state = (
+            '<p class="empty" data-show="$visibleCount == 0">'
+            "No findings at this severity.</p>"
+        )
+        finding_count = '<span data-text="$visibleCount">' + str(len(findings)) + "</span>"
+    else:
+        datastar_script = ""
+        interactive_attrs = ""
+        filter_controls = ""
+        empty_state = ""
+        finding_count = str(len(findings))
 
     return f"""<!doctype html>
 <html lang="en">
@@ -186,6 +262,7 @@ def render_report(review: ReviewResult, repo_path: Path, theme: str) -> str:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Repository review</title>
+  {datastar_script}
   <style>
     {pygments_css}
     :root {{ color-scheme: light; --ink: #20252b; --muted: #5e6872; --line: #d7dde3; --paper: #fff; --wash: #f4f6f8; --link: #145ca8; --high-ink: #8c1d18; --high-bg: #fde3e1; --medium-ink: #754400; --medium-bg: #ffedc2; --low-ink: #245c35; --low-bg: #dff3e4; --line-number: #667; --affected-bg: #e7f4df; --code-frame: #e6e8eb; --error-ink: #762d25; --error-bg: #fff0ee; }}
@@ -200,7 +277,11 @@ def render_report(review: ReviewResult, repo_path: Path, theme: str) -> str:
     aside h2 {{ margin-top: 0; font-size: 1rem; }}
     aside ul, .reviewer-summaries {{ padding-left: 1.25rem; }}
     aside li {{ margin: .65rem 0; }}
-    aside a {{ text-decoration: none; }}
+    aside a {{ display: inline-block; padding: .15rem .3rem; border-radius: 5px; text-decoration: none; }}
+    aside a.selected {{ background: var(--affected-bg); outline: 1px solid var(--line); }}
+    .filter-controls {{ display: flex; flex-wrap: wrap; gap: .35rem; margin: .75rem 0 1rem; }}
+    .filter-controls button {{ padding: .35rem .55rem; color: var(--ink); background: var(--wash); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: .85rem; cursor: pointer; }}
+    .filter-controls button.filter-active {{ color: var(--paper); background: var(--link); border-color: var(--link); }}
     main {{ min-width: 0; }}
     header, .reviewer-box, .finding {{ padding: 1.5rem; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }}
     header {{ margin-bottom: 1.5rem; }}
@@ -210,6 +291,7 @@ def render_report(review: ReviewResult, repo_path: Path, theme: str) -> str:
     .reviewer-box {{ margin-bottom: 1.5rem; }}
     .reviewer-summaries li {{ margin: .5rem 0; }}
     .finding {{ margin: 1rem 0; scroll-margin-top: 1rem; }}
+    .finding.selected {{ border-color: var(--link); outline: 2px solid var(--affected-bg); }}
     .finding h3 {{ margin: .35rem 0; font-size: 1.25rem; }}
     .eyebrow {{ margin: 0; color: var(--muted); font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; }}
     .reviewers {{ color: var(--muted); }}
@@ -232,9 +314,10 @@ def render_report(review: ReviewResult, repo_path: Path, theme: str) -> str:
   </style>
 </head>
 <body id="top" class="theme-{escape(theme)}">
-  <div class="layout">
+  <div class="layout" {interactive_attrs}>
     <aside aria-label="Findings navigation">
-      <h2>Findings ({len(findings)})</h2>
+      <h2>Findings ({finding_count})</h2>
+      {filter_controls}
       <ol>{nav_html}</ol>
     </aside>
     <main>
@@ -251,6 +334,7 @@ def render_report(review: ReviewResult, repo_path: Path, theme: str) -> str:
       <section aria-label="Review findings">
         <h2>Findings ordered by severity</h2>
         {findings_html}
+        {empty_state}
       </section>
     </main>
   </div>

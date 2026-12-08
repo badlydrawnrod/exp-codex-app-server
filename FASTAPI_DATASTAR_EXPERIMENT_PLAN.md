@@ -1,6 +1,6 @@
 # Experiment plan: Interactive reviews with FastAPI and Datastar
 
-**Status:** Paused; implementation has not started. This plan is the repository copy of the resumable goal.
+**Status:** Stage 1 complete; later stages have not started. This plan is the repository copy of the resumable goal.
 
 ## Repository fit
 
@@ -22,11 +22,11 @@ Explore whether FastAPI and Datastar provide a simple, effective foundation for 
 
 ### 1. Serve an existing review report
 
-- [ ] Read repository guidance and inspect the current experiments, especially `hacks/use_skills_html_highlighted.py`.
-- [ ] Serve a representative structured review result through FastAPI, without requiring a live Codex session.
-- [ ] Base the interface on the existing HTML report and reuse its rendering where practical.
-- [ ] Preserve review summaries, severity, reviewer attribution, finding navigation, source locations, syntax-highlighted excerpts, and readable presentation.
-- [ ] Use Datastar for severity filtering and finding selection without full page reloads.
+- [x] Read repository guidance and inspect the current experiments, especially `hacks/use_skills_html_highlighted.py`.
+- [x] Serve a representative structured review result through FastAPI, without requiring a live Codex session.
+- [x] Base the interface on the existing HTML report and reuse its rendering where practical.
+- [x] Preserve review summaries, severity, reviewer attribution, finding navigation, source locations, syntax-highlighted excerpts, and readable presentation.
+- [x] Use Datastar for severity filtering and finding selection without full page reloads.
 
 ### 2. Explore asynchronous updates
 

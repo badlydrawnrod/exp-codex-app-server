@@ -35,3 +35,5 @@ uv run --project /path/to/exp-codex-app-server \
 Open <http://127.0.0.1:8000/>. The server binds to loopback by default. Use
 `--repo` to choose the repository used for source excerpts, `--review` to load
 another JSON `ReviewResult`, and `--theme system|light|dark` to select a theme.
+The interactive report serves the pinned Datastar v1.0.4 runtime locally from
+`hacks/static/`; its MIT license is included alongside the bundle.
