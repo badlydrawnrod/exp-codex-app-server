@@ -38,8 +38,10 @@ The interactive report serves the pinned Datastar v1.0.4 runtime locally from
 `hacks/static/`; its MIT license is included alongside the bundle.
 
 The report also connects the existing Codex review experiment. Select Grug,
-Skeptic, or both, then choose the whole repository or current staged, unstaged,
-and relevant untracked changes. **Start review** streams real Codex activity
+Skeptic, or both, enter a repository or directory path, then choose the whole
+repository or current staged, unstaged, and relevant untracked changes. The path
+field starts with the server's `--repo` directory; it accepts an absolute path
+or a path beginning with `~`. **Start review** streams real Codex activity
 over Datastar SSE. The operation uses a read-only sandbox and the selected
 bundled skills. Findings appear only after the SDK returns a complete response
 that validates as `ReviewResult`; the page shows reviewer summaries,
@@ -56,3 +58,40 @@ report fills the page using the shared report renderer, navigation, and severity
 counts; failures and cancellations show a terminal report and an empty findings
 list. Datastar handles controls, status, activity, and report patches without
 custom browser JavaScript or a separate client-side application state store.
+
+### What this experiment demonstrates
+
+FastAPI and Datastar are worth taking forward for another local prototype of
+this review flow. FastAPI provided a small HTTP and SSE layer around the existing
+async Codex operation. Datastar handled the controls, reactive status signals,
+and server-rendered HTML patches without a custom browser JavaScript layer. The
+existing `ReviewResult` model and report renderer remained reusable: the live
+validated result replaces the page's navigation and report through the same
+renderer used for a static report.
+
+The server owns the active review, its task and event queue, the SDK turn, and
+validates the canonical result before rendering it. The browser holds only
+display state such as elapsed time, activity, severity selection, and selected
+finding. Datastar is visible at the presentation boundary where the server
+formats its SSE events and emits HTML with Datastar attributes; the review
+operation itself has no FastAPI or Datastar dependency. This is a small,
+understandable coupling for the experiment, though the hand-built SSE patch
+formatting and pinned runtime are places to revisit if the interface grows.
+
+The unexpectedly involved part was lifecycle cleanup: an SSE client can
+disconnect during the initial patches, before any review activity arrives, so
+the server must still interrupt the SDK turn, cancel the task, and release the
+single active-review slot. Focused tests use a stub operation to cover completion,
+failure, cancellation, disconnect cleanup, a concurrent start, and consistent
+finding navigation and counts. The Codex SDK supports turn interruption, which
+backs the cancel control. No custom browser JavaScript was needed; the small
+amount of client behavior is expressed with Datastar HTML attributes and
+signals.
+
+This remains an exploratory, single-process server with one active review and
+no persisted review history. A disconnect abandons the run, and reconnecting
+starts from an empty page. The lifecycle tests simulate SSE behavior at the app
+level; an actual browser refresh/reconnect and a live authenticated Codex review
+were not exercised. The evidence supports using FastAPI and Datastar for more
+local experiments, but does not establish production readiness or behavior
+under multiple server workers, long-lived review history, or remote access.

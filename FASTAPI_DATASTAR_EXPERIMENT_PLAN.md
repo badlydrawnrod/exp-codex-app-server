@@ -1,6 +1,6 @@
 # Experiment plan: Interactive reviews with FastAPI and Datastar
 
-**Status:** Stages 1, 2, 3, and 4 complete; Stage 5 has not started. This plan is the repository copy of the resumable goal.
+**Status:** Stages 1–5 complete. This plan is the repository copy of the resumable goal.
 
 ## Repository fit
 
@@ -88,11 +88,32 @@ browser refresh/reconnect were not exercised.
 
 ### 5. Record what was learned
 
-- [ ] Document how to run the experiment and what it demonstrates.
-- [ ] Record what worked well, what was unexpectedly difficult, and how much custom JavaScript was needed.
-- [ ] Explain how state is divided between browser and server, whether the review model and HTML rendering were reusable, and whether Datastar introduced undesirable coupling.
-- [ ] Record limitations, unverified assumptions, and what would need to change for a Go backend.
-- [ ] Conclude with an evidence-based assessment of whether FastAPI and Datastar are worth taking forward.
+- [x] Document how to run the experiment and what it demonstrates.
+- [x] Record what worked well, what was unexpectedly difficult, and how much custom JavaScript was needed.
+- [x] Explain how state is divided between browser and server, whether the review model and HTML rendering were reusable, and whether Datastar introduced undesirable coupling.
+- [x] Record limitations and unverified assumptions.
+- [x] Conclude with an evidence-based assessment of whether FastAPI and Datastar are worth taking forward.
+
+Stage 5 assessment: The run instructions and findings are in the root README.
+The experiment supports taking FastAPI and Datastar forward for local
+prototypes: FastAPI wraps the existing async operation with a small HTTP/SSE
+layer; Datastar handles status, controls, signals, and server-rendered patches
+without custom browser JavaScript; and the validated `ReviewResult` plus shared
+report renderer serve both static and live reports. The server owns the active
+review lifecycle and validated result, while browser state is presentation
+state. Datastar coupling is limited to the presentation boundary, although SSE
+patch formatting and the pinned runtime would merit attention if the interface
+grows.
+
+The main lifecycle complication was disconnect cleanup, including disconnects
+during initial SSE patches. Four focused tests use a stub operation to cover
+completion, failure, cancellation, disconnect, concurrent start rejection, and
+navigation/count consistency. The SDK's `AsyncTurnHandle.interrupt()` supports
+the cancel and disconnect paths. These are app-level tests, not an actual
+browser refresh/reconnect or live authenticated Codex run. The server is
+single-process with one active review, no persisted history, and disconnect
+abandons the run. This evidence supports further local experimentation, not a
+claim of production readiness or multi-worker behavior.
 
 ## Constraints and working approach
 

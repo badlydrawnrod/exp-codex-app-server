@@ -42,6 +42,7 @@ class ReviewStartRequest(BaseModel):
         default_factory=lambda: {"grug": True, "skeptic": True}
     )
     reviewScope: Literal["repository", "current_changes"] = "repository"
+    repoPath: str | None = None
 
 
 @dataclass
@@ -49,6 +50,7 @@ class ReviewSession:
     id: str
     reviewers: list[ReviewerName]
     scope: ReviewScope
+    repo_path: Path | None = None
     started_at: float = field(default_factory=time.monotonic)
     queue: asyncio.Queue[tuple[str, object]] = field(default_factory=asyncio.Queue)
     turn: object | None = None
@@ -91,6 +93,10 @@ def create_app(
         reviewers = [name for name, selected in reviewer_signals.items() if selected]
         if not reviewers:
             raise HTTPException(status_code=422, detail="Select at least one reviewer")
+        try:
+            target_repo = resolve_review_path(selection.repoPath, resolved_repo)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
         if app.state.active_review is not None:
             raise HTTPException(status_code=409, detail="A review is already running")
 
@@ -98,11 +104,12 @@ def create_app(
             id=uuid.uuid4().hex,
             reviewers=reviewers,
             scope=selection.reviewScope,
+            repo_path=target_repo,
         )
         # No await occurs between checking and assigning: one event-loop request wins.
         app.state.active_review = session
         return StreamingResponse(
-            review_events(session, resolved_repo, app),
+            review_events(session, target_repo, app),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
@@ -120,9 +127,26 @@ def create_app(
     return app
 
 
+def resolve_review_path(value: str | None, default: Path) -> Path:
+    if value is None:
+        return default
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError("Enter a repository or directory path")
+    try:
+        path = Path(cleaned).expanduser().resolve()
+    except (OSError, RuntimeError, ValueError) as error:
+        raise ValueError(f"Could not resolve path: {error}") from error
+    if not path.is_dir():
+        raise ValueError(f"Repository path is not a directory: {path}")
+    return path
+
+
 async def review_events(
     session: ReviewSession, repo_path: Path, app: FastAPI
 ):
+    target_repo = session.repo_path or repo_path
+
     async def on_activity(message: str) -> None:
         await session.queue.put(("activity", message))
 
@@ -134,7 +158,7 @@ async def review_events(
     async def execute() -> None:
         try:
             result = await run_review(
-                repo_path, session.reviewers, session.scope, on_activity, on_turn
+                target_repo, session.reviewers, session.scope, on_activity, on_turn
             )
             await session.queue.put(("complete", result))
         except ReviewInterrupted as error:
@@ -168,7 +192,7 @@ async def review_events(
                 stream_terminal = True
                 review = payload
                 navigation, report_document = render_report_parts(
-                    review, repo_path, app.state.theme
+                    review, target_repo, app.state.theme
                 )
                 counts = severity_counts(review)
                 yield patch_signals(
@@ -192,7 +216,7 @@ async def review_events(
                 empty_review = ReviewResult(
                     summary="", reviewer_summaries=[], findings=[]
                 )
-                navigation, _ = render_report_parts(empty_review, repo_path, app.state.theme)
+                navigation, _ = render_report_parts(empty_review, target_repo, app.state.theme)
                 yield patch_signals(
                     status="cancelled",
                     activity="Review cancelled",
@@ -211,7 +235,7 @@ async def review_events(
                     terminal_report_document(
                         "Review cancelled",
                         "The review was interrupted before a validated result was available.",
-                        repo_path,
+                        target_repo,
                     ),
                 )
                 return
@@ -221,7 +245,7 @@ async def review_events(
                 empty_review = ReviewResult(
                     summary="", reviewer_summaries=[], findings=[]
                 )
-                navigation, _ = render_report_parts(empty_review, repo_path, app.state.theme)
+                navigation, _ = render_report_parts(empty_review, target_repo, app.state.theme)
                 yield patch_signals(
                     status="failed",
                     activity=message,
@@ -236,7 +260,7 @@ async def review_events(
                 yield patch_elements("#findings-navigation", navigation)
                 yield patch_elements(
                     "#review-document",
-                    terminal_report_document("Review failed", message, repo_path),
+                    terminal_report_document("Review failed", message, target_repo),
                 )
                 return
     finally:

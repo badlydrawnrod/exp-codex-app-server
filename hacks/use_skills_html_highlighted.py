@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import json
 from html import escape
 from pathlib import Path
 from typing import Literal
@@ -220,10 +221,11 @@ def render_report(
             'src="/static/datastar-v1.0.4.js">'
             "</script>"
         )
+        repo_signal = escape(json.dumps(str(repo_path)))
         interactive_attrs = (
             'data-signals="{severity: \'all\', selectedFinding: \'\', '
             'status: \'idle\', elapsedSeconds: 0, activity: \'Waiting to start\', '
-            'reviewers: {grug: true, skeptic: true}, '
+            f'repoPath: {repo_signal}, reviewers: {{grug: true, skeptic: true}}, '
             f'reviewScope: \'repository\', findingCounts: {{all: {len(findings)}, '
             f'high: {counts["high"]}, medium: {counts["medium"]}, '
             f'low: {counts["low"]}}}}}" '
@@ -270,6 +272,10 @@ def render_report(
             '<label class="scope-label">Scope '
             '<select data-bind:reviewScope><option value="repository">Entire repository</option>'
             '<option value="current_changes">Current changes</option></select></label>'
+            '<label class="path-label">Repository or directory path'
+            '<input type="text" data-bind:repoPath autocomplete="off" spellcheck="false"></label>'
+            '<p class="option-help">Use an absolute path or a path beginning with ~. '
+            'The field starts with the directory used to launch this server.</p>'
             '</fieldset>'
             '<div id="review-controls" class="review-controls">'
             '<button type="button" data-on:click="@post(\'/reviews\')">'
@@ -320,6 +326,9 @@ def render_report(
     .review-options label {{ white-space: nowrap; }}
     .scope-label {{ display: flex; align-items: center; gap: .4rem; }}
     .scope-label select {{ padding: .3rem; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 5px; font: inherit; }}
+    .path-label {{ display: flex; flex: 1 1 100%; flex-direction: column; gap: .35rem; white-space: normal !important; }}
+    .path-label input {{ width: 100%; padding: .45rem .55rem; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 5px; font: inherit; }}
+    .option-help {{ flex-basis: 100%; margin: 0; color: var(--muted); font-size: .9rem; }}
     .review-controls button {{ padding: .45rem .7rem; color: var(--paper); background: var(--link); border: 1px solid var(--link); border-radius: 6px; font: inherit; cursor: pointer; }}
     .review-controls button:disabled {{ opacity: .65; cursor: wait; }}
     main {{ min-width: 0; }}
