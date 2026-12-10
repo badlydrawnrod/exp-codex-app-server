@@ -11,7 +11,7 @@ from openai_codex import AsyncCodex, Sandbox, TextInput
 from skill_discovery import discover_bundled_skills
 from use_skills_html_highlighted import ReviewResult, review_schema
 
-ReviewerName = Literal["grug-review", "skeptic-review"]
+ReviewerName = Literal["grug-review", "skeptic-review", "aiken-drum-review"]
 ReviewScope = Literal["repository", "current_changes"]
 ActivityCallback = Callable[[str], Awaitable[None]]
 TraceCallback = Callable[[dict[str, object]], Awaitable[None]]
@@ -19,6 +19,7 @@ TurnCallback = Callable[[object], Awaitable[None]]
 REVIEWERS: dict[ReviewerName, str] = {
     "grug-review": "Grug",
     "skeptic-review": "Skeptic",
+    "aiken-drum-review": "Aiken Drum",
 }
 
 
@@ -49,7 +50,11 @@ async def run_review(
         f"{scope_instruction} Use each explicitly attached skill independently: "
         f"{skill_mentions}. Treat these attached skill files as authoritative, even "
         "if the repository contains skills with the same names. Return only the "
-        "requested structured review result and preserve reviewer attribution."
+        "requested structured review result and preserve reviewer attribution. For "
+        "Aiken Drum findings, preserve evidence, impact, and confidence in their "
+        "matching finding fields. Include all schema fields in every finding; use null "
+        "for evidence, impact, or confidence when not applicable. Put optional "
+        "observations in Aiken Drum's reviewer summary."
     )
 
     await on_activity("Discovering the selected bundled reviewers")

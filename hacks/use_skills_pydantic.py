@@ -26,6 +26,9 @@ class Finding(ReviewModel):
     recommendation: str
     reviewers: list[str]
     locations: list[SourceLocation]
+    evidence: str | None
+    impact: str | None
+    confidence: Literal["established", "suspected"] | None
 
 
 class ReviewerSummary(ReviewModel):
@@ -47,13 +50,17 @@ async def main(repo_path: Path):
     skill_specs = [
         ("grug-review", skills_dir / "grug-review/SKILL.md"),
         ("skeptic-review", skills_dir / "skeptic-review/SKILL.md"),
+        ("aiken-drum-review", skills_dir / "aiken-drum-review/SKILL.md"),
     ]
     skills = [SkillInput(name=name, path=str(path)) for name, path in skill_specs]
     skill_mentions = " ".join(f"${name}" for name, _ in skill_specs)
     prompt = (
         f"Review the repository at {repo_path} using each explicitly attached skill: "
         f"{skill_mentions}. Treat these attached skill files as authoritative, even if "
-        "the repository contains skills with the same names."
+        "the repository contains skills with the same names. Preserve each reviewer’s "
+        "attribution. For Aiken Drum findings, keep evidence, impact, and confidence "
+        "in their corresponding fields (use null when a value does not apply) and put "
+        "optional observations in that reviewer’s summary."
     )
 
     async with AsyncCodex() as codex:
@@ -98,7 +105,7 @@ async def main(repo_path: Path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Review a repository using the bundled Grug and Skeptic skills."
+        description="Review a repository using all bundled reviewer skills."
     )
     parser.add_argument("repo", type=Path, help="Path to the repository to review")
     args = parser.parse_args()

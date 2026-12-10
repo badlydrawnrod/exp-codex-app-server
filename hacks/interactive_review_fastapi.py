@@ -39,7 +39,7 @@ class ReviewStartRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     reviewers: dict[str, bool] = Field(
-        default_factory=lambda: {"grug": True, "skeptic": True}
+        default_factory=lambda: {"grug": True, "skeptic": True, "aiken": False}
     )
     reviewScope: Literal["repository", "current_changes"] = "repository"
     repoPath: str | None = None
@@ -94,6 +94,7 @@ def create_app(
         reviewer_signals = {
             "grug-review": selection.reviewers.get("grug", False),
             "skeptic-review": selection.reviewers.get("skeptic", False),
+            "aiken-drum-review": selection.reviewers.get("aiken", False),
         }
         reviewers = [name for name, selected in reviewer_signals.items() if selected]
         if not reviewers:

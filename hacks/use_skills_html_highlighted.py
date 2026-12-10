@@ -32,6 +32,9 @@ class Finding(ReviewModel):
     recommendation: str
     reviewers: list[str]
     locations: list[SourceLocation]
+    evidence: str | None
+    impact: str | None
+    confidence: Literal["established", "suspected"] | None
 
 
 class ReviewerSummary(ReviewModel):
@@ -196,6 +199,22 @@ def render_report(
             if interactive
             else ""
         )
+        evidence_html = (
+            f"<p><strong>Evidence:</strong> {escape(finding.evidence)}</p>"
+            if finding.evidence
+            else ""
+        )
+        impact_html = (
+            f"<p><strong>Impact:</strong> {escape(finding.impact)}</p>"
+            if finding.impact
+            else ""
+        )
+        confidence_html = (
+            f'<p class="reviewers"><strong>Confidence:</strong> '
+            f"{escape(finding.confidence)}</p>"
+            if finding.confidence
+            else ""
+        )
         finding_sections.append(
             f'<article class="finding" id="{finding_id}"'
             f"{finding_visibility}{finding_selection}>"
@@ -204,6 +223,7 @@ def render_report(
             f"<h3>{title}</h3>"
             f'<p class="reviewers"><strong>Reviewers:</strong> {reviewers}</p>'
             f"<p>{escape(finding.description)}</p>"
+            f"{evidence_html}{impact_html}{confidence_html}"
             f"<p><strong>Recommendation:</strong> {escape(finding.recommendation)}</p>"
             f"{''.join(locations_html)}"
             '<p class="back-top"><a href="#top">Back to top ↑</a></p>'
@@ -232,7 +252,8 @@ def render_report(
         interactive_attrs = (
             'data-signals="{severity: \'all\', selectedFinding: \'\', '
             'status: \'idle\', elapsedSeconds: 0, activity: \'Waiting to start\', '
-            f'repoPath: {repo_signal}, reviewers: {{grug: true, skeptic: true}}, '
+            f'repoPath: {repo_signal}, reviewers: '
+            '{grug: true, skeptic: true, aiken: false}, '
             f'reviewScope: \'repository\', findingCounts: {{all: {len(findings)}, '
             f'high: {counts["high"]}, medium: {counts["medium"]}, '
             f'low: {counts["low"]}}}}}" '
@@ -276,6 +297,7 @@ def render_report(
             '<legend>Reviewers</legend>'
             '<label><input type="checkbox" data-bind:reviewers.grug> Grug</label>'
             '<label><input type="checkbox" data-bind:reviewers.skeptic> Skeptic</label>'
+            '<label><input type="checkbox" data-bind:reviewers.aiken> Aiken Drum</label>'
             '<label class="scope-label">Scope '
             '<select data-bind:review-scope><option value="repository">Entire repository</option>'
             '<option value="current_changes">Current changes</option></select></label>'
@@ -415,12 +437,16 @@ def render_report(
 
 async def run_review(repo_path: Path) -> ReviewResult:
     skills_dir = Path(__file__).resolve().parent / "skills"
-    skill_names = ["grug-review", "skeptic-review"]
+    skill_names = ["grug-review", "skeptic-review", "aiken-drum-review"]
     skill_mentions = " ".join(f"${name}" for name in skill_names)
     prompt = (
         f"Review the repository at {repo_path} using each explicitly attached skill: "
         f"{skill_mentions}. Treat these attached skill files as authoritative, even if "
-        "the repository contains skills with the same names."
+        "the repository contains skills with the same names. Preserve each reviewer's "
+        "attribution. When a skill requests evidence, impact, and confidence, put those "
+        "values in the matching finding fields. Include all schema fields in every "
+        "finding, using null when evidence, impact, or confidence does not apply; "
+        "use reviewer summaries for optional observations that do not belong to a finding."
     )
 
     async with AsyncCodex() as codex:
@@ -438,6 +464,7 @@ async def run_review(repo_path: Path) -> ReviewResult:
             output_schema=review_schema,
         )
         final_response = None
+        turn_status = None
         async for event in turn.stream():
             match event.method:
                 case "turn/started":
@@ -447,10 +474,24 @@ async def run_review(repo_path: Path) -> ReviewResult:
                     if item.type == "agentMessage":
                         final_response = item.text
                 case "turn/completed":
+                    completed_turn = event.payload.turn
+                    turn_status = completed_turn.status.value
+                    if turn_status != "completed":
+                        details = (
+                            completed_turn.error.message
+                            if completed_turn.error is not None
+                            else "no additional error details"
+                        )
+                        raise RuntimeError(
+                            f"Codex review ended with status {turn_status}: {details}"
+                        )
                     print("review completed")
 
     if final_response is None:
-        raise RuntimeError("No final response")
+        status = turn_status or "unknown"
+        raise RuntimeError(
+            f"Codex review ended with status {status} but returned no agent response"
+        )
     return ReviewResult.model_validate_json(final_response)
 
 

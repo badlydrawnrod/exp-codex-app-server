@@ -23,6 +23,9 @@ def sample_review() -> ReviewResult:
                 recommendation="Fix it.",
                 reviewers=["Skeptic"],
                 locations=[],
+                evidence=None,
+                impact=None,
+                confidence=None,
             ),
             Finding(
                 title="High issue",
@@ -31,6 +34,9 @@ def sample_review() -> ReviewResult:
                 recommendation="Fix it first.",
                 reviewers=["Skeptic"],
                 locations=[],
+                evidence=None,
+                impact=None,
+                confidence=None,
             ),
         ],
     )

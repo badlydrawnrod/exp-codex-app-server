@@ -10,8 +10,8 @@ application or a stable interface.
 ## Review a repository with bundled skills
 
 The review script accepts the repository to review as a positional argument. It
-loads the Grug and Skeptic skills relative to the script, so the skills stay the
-same regardless of your current directory.
+loads the Grug, Skeptic, and Aiken Drum skills relative to the script, so the
+skills stay the same regardless of your current directory.
 
 ```bash
 uv run --project /path/to/exp-codex-app-server \
@@ -38,14 +38,15 @@ The interactive report serves the pinned Datastar v1.0.4 runtime locally from
 `hacks/static/`; its MIT license is included alongside the bundle.
 
 The report also connects the existing Codex review experiment. Select Grug,
-Skeptic, or both, enter a repository or directory path, then choose the whole
-repository or current staged, unstaged, and relevant untracked changes. The path
-field starts with the server's `--repo` directory; it accepts an absolute path
-or a path beginning with `~`. **Start review** streams real Codex activity
-over Datastar SSE. The operation uses a read-only sandbox and the selected
-bundled skills. Findings appear only after the SDK returns a complete response
-that validates as `ReviewResult`; the page shows reviewer summaries,
-attribution, locations, and highlighted source excerpts. **Cancel review**
+Skeptic, Aiken Drum, or any combination, enter a repository or directory path,
+then choose the whole repository or current staged, unstaged, and relevant
+untracked changes. The path field starts with the server's `--repo` directory;
+it accepts an absolute path or a path beginning with `~`. **Start review**
+streams real Codex activity over Datastar SSE. The operation uses a read-only
+sandbox and selected bundled skills. Findings appear only after the SDK returns
+a complete response that validates as `ReviewResult`; the page shows reviewer
+summaries, attribution, locations, and highlighted source excerpts. Aiken Drum
+findings also retain evidence, impact, and confidence. **Cancel review**
 uses the SDK turn interrupt API. A second review cannot start while one is
 active. This requires a working local Codex SDK authentication/runtime setup.
 If the browser disconnects or refreshes during a run, the server interrupts the
