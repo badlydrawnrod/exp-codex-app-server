@@ -21,6 +21,20 @@ uv run --project /path/to/exp-codex-app-server \
 
 The target repository is used as the Codex thread's working directory.
 
+For machine-readable output, use the JSON-only runner. It runs all three
+bundled reviewers by default, writes only the validated JSON result to stdout,
+and sends progress and errors to stderr:
+
+```bash
+uv run --project /path/to/exp-codex-app-server \
+  /path/to/exp-codex-app-server/hacks/review_json.py \
+  /path/to/repository-to-review > review.json
+```
+
+Repeat `--reviewer grug-review`, `--reviewer skeptic-review`, or
+`--reviewer aiken-drum-review` to select reviewers. Use `--scope current_changes`
+to review staged, unstaged, and relevant untracked changes.
+
 ## Run an interactive review server
 
 Run the FastAPI experiment from this checkout. It starts with an empty report
