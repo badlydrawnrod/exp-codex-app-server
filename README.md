@@ -10,8 +10,8 @@ application or a stable interface.
 ## Review a repository with bundled skills
 
 The review script accepts the repository to review as a positional argument. It
-loads the Grug, Skeptic, and Aiken Drum skills relative to the script, so the
-skills stay the same regardless of your current directory.
+loads the Grug, Skeptic, Aiken Drum, Nasreddin, and Sisyphus skills relative to
+the script, so the skills stay the same regardless of your current directory.
 
 ```bash
 uv run --project /path/to/exp-codex-app-server \
@@ -20,8 +20,10 @@ uv run --project /path/to/exp-codex-app-server \
 ```
 
 The target repository is used as the Codex thread's working directory.
+Add `--guidance "..."` to either review command to supply repository context,
+priorities, or a cross-example perspective for the reviewers.
 
-For machine-readable output, use the JSON-only runner. It runs all three
+For machine-readable output, use the JSON-only runner. It runs all five
 bundled reviewers by default, writes only the validated JSON result to stdout,
 and sends progress and errors to stderr:
 
@@ -31,9 +33,34 @@ uv run --project /path/to/exp-codex-app-server \
   /path/to/repository-to-review > review.json
 ```
 
-Repeat `--reviewer grug-review`, `--reviewer skeptic-review`, or
-`--reviewer aiken-drum-review` to select reviewers. Use `--scope current_changes`
-to review staged, unstaged, and relevant untracked changes.
+Repeat `--reviewer grug-review`, `--reviewer skeptic-review`,
+`--reviewer aiken-drum-review`, `--reviewer nasreddin-review`, or
+`--reviewer sisyphus-review` to select core reviewers. Add
+`--reviewer productionization-review` to look across examples for shared
+capabilities that may merit a coherent production interface. Add
+`--reviewer emerging-patterns-review` to explore emerging concepts, workflows,
+and capabilities across experiments, with evidence and possible next steps.
+Informational findings use the `info` severity for observations that are not
+necessarily problems. Use
+`--scope current_changes` to review staged, unstaged, and relevant untracked
+changes.
+
+To compare execution in one thread with independent reviewer threads, use the
+separate JSON experiment:
+
+```bash
+uv run --project /path/to/exp-codex-app-server \
+  /path/to/exp-codex-app-server/hacks/review_threads_json.py \
+  /path/to/repository-to-review --mode separate \
+  --reviewer grug-review --reviewer emerging-patterns-review > review.json
+```
+
+Use `--mode together` (the default) for one shared thread. Separate mode runs
+one thread per reviewer concurrently with the same scope and guidance. The JSON
+contains each run's status and result. Failures are included
+in the output and produce a nonzero exit status, including for partial success.
+Progress goes to stderr. The experiment accepts `--scope` and `--guidance` as
+in the JSON runner.
 
 ## Run an interactive review server
 
@@ -52,8 +79,12 @@ The interactive report serves the pinned Datastar v1.0.4 runtime locally from
 `hacks/static/`; its MIT license is included alongside the bundle.
 
 The report also connects the existing Codex review experiment. Select Grug,
-Skeptic, Aiken Drum, or any combination, enter a repository or directory path,
-then choose the whole repository or current staged, unstaged, and relevant
+Skeptic, Aiken Drum, Nasreddin, Sisyphus, Productionization, Emerging Patterns,
+or any combination,
+enter a repository or directory path, and add optional review guidance in the
+text area. Productionization looks across examples for shared capabilities that
+may merit a coherent production interface. Then choose the whole repository or
+current staged, unstaged, and relevant
 untracked changes. The path field starts with the server's `--repo` directory;
 it accepts an absolute path or a path beginning with `~`. **Start review**
 streams real Codex activity over Datastar SSE. The operation uses a read-only
@@ -82,9 +113,9 @@ FastAPI and Datastar are worth taking forward for another local prototype of
 this review flow. FastAPI provided a small HTTP and SSE layer around the existing
 async Codex operation. Datastar handled the controls, reactive status signals,
 and server-rendered HTML patches without a custom browser JavaScript layer. The
-existing `ReviewResult` model and report renderer remained reusable: the live
-validated result replaces the page's navigation and report through the same
-renderer used for a static report.
+shared `ReviewResult` contract in `hacks/review_contract.py` and report renderer
+remain reusable: the live validated result replaces the page's navigation and
+report through the same renderer used for a static report.
 
 The server owns the active review, its task and event queue, the SDK turn, and
 validates the canonical result before rendering it. The browser holds only

@@ -28,7 +28,7 @@ class SourceLocation(ReviewModel):
 
 class Finding(ReviewModel):
     title: str
-    severity: Literal["low", "medium", "high"]
+    severity: Literal["info", "low", "medium", "high"]
     description: str
     recommendation: str
     reviewers: list[str]
@@ -47,7 +47,7 @@ class ReviewResult(ReviewModel):
 
 
 review_schema = ReviewResult.model_json_schema()
-SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2}
+SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2, "info": 3}
 PROGRESS_INTERVAL_SECONDS = 15
 
 
@@ -255,6 +255,7 @@ def render_report(review: ReviewResult, repo_path: Path, theme: str) -> str:
     .badge.high {{ color: var(--high-ink); background: var(--high-bg); }}
     .badge.medium {{ color: var(--medium-ink); background: var(--medium-bg); }}
     .badge.low {{ color: var(--low-ink); background: var(--low-bg); }}
+    .badge.info {{ color: var(--link); background: var(--affected-bg); }}
     .location {{ margin-top: 1.25rem; }}
     .location h4 {{ margin: 0; font: 600 .95rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }}
     .excerpt-note {{ margin: .2rem 0 .5rem; }}
@@ -299,7 +300,12 @@ def render_report(review: ReviewResult, repo_path: Path, theme: str) -> str:
 
 async def run_review(repo_path: Path) -> ReviewResult:
     skills_dir = Path(__file__).resolve().parent / "skills"
-    skill_names = ["grug-review", "skeptic-review"]
+    skill_names = [
+        "grug-review",
+        "skeptic-review",
+        "nasreddin-review",
+        "sisyphus-review",
+    ]
     skill_mentions = " ".join(f"${name}" for name in skill_names)
     prompt = (
         f"Review the repository at {repo_path} using each skill independently: "

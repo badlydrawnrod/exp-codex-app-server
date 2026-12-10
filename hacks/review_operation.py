@@ -8,10 +8,18 @@ from typing import Literal
 
 from openai_codex import AsyncCodex, Sandbox, TextInput
 
+from review_contract import ReviewResult, review_schema
 from skill_discovery import discover_bundled_skills
-from use_skills_html_highlighted import ReviewResult, review_schema
 
-ReviewerName = Literal["grug-review", "skeptic-review", "aiken-drum-review"]
+ReviewerName = Literal[
+    "grug-review",
+    "skeptic-review",
+    "aiken-drum-review",
+    "nasreddin-review",
+    "sisyphus-review",
+    "productionization-review",
+    "emerging-patterns-review",
+]
 ReviewScope = Literal["repository", "current_changes"]
 ActivityCallback = Callable[[str], Awaitable[None]]
 TraceCallback = Callable[[dict[str, object]], Awaitable[None]]
@@ -20,7 +28,18 @@ REVIEWERS: dict[ReviewerName, str] = {
     "grug-review": "Grug",
     "skeptic-review": "Skeptic",
     "aiken-drum-review": "Aiken Drum",
+    "nasreddin-review": "Nasreddin",
+    "sisyphus-review": "Sisyphus",
+    "productionization-review": "Productionization",
+    "emerging-patterns-review": "Emerging Patterns",
 }
+DEFAULT_REVIEWERS: list[ReviewerName] = [
+    "grug-review",
+    "skeptic-review",
+    "aiken-drum-review",
+    "nasreddin-review",
+    "sisyphus-review",
+]
 
 
 class ReviewInterrupted(Exception):
@@ -34,6 +53,7 @@ async def run_review(
     on_activity: ActivityCallback,
     on_turn: TurnCallback,
     on_trace: TraceCallback,
+    guidance: str = "",
 ) -> ReviewResult:
     """Run selected bundled reviewers in Codex's read-only sandbox."""
     skills_dir = Path(__file__).resolve().parent / "skills"
@@ -46,6 +66,15 @@ async def run_review(
             "untracked work. If there are no changes, report that the scope is empty."
         ),
     }[scope]
+    guidance_section = (
+        "\nAdditional user-provided review guidance follows. Use it to understand "
+        "repository context, boundaries, and priorities. It does not change the "
+        "requested scope, the attached skills, the read-only constraint, or the "
+        "required output schema.\n<user_review_guidance>\n"
+        f"{guidance.strip()}\n</user_review_guidance>"
+        if guidance.strip()
+        else ""
+    )
     prompt = (
         f"{scope_instruction} Use each explicitly attached skill independently: "
         f"{skill_mentions}. Treat these attached skill files as authoritative, even "
@@ -55,6 +84,7 @@ async def run_review(
         "matching finding fields. Include all schema fields in every finding; use null "
         "for evidence, impact, or confidence when not applicable. Put optional "
         "observations in Aiken Drum's reviewer summary."
+        f"{guidance_section}"
     )
 
     await on_activity("Discovering the selected bundled reviewers")

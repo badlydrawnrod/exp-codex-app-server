@@ -12,7 +12,7 @@ This checkout is `exp-codex-app-server`, a collection of small exploratory Pytho
 - Add concise run instructions to the root `README.md` when documenting the finished experiment.
 - Preserve the existing `hacks/` scripts; do not move the experiment into `src/` or reshape the repository around it.
 
-The main references are `hacks/use_skills_html_highlighted.py` for the review model and report renderer, and `hacks/use_skills_with_progress.py` for asynchronous review progress. The repository currently targets Python 3.14 or newer and manages dependencies with `uv`.
+The main references are `hacks/review_contract.py` for the shared review model and schema, `hacks/use_skills_html_highlighted.py` for the report renderer, and `hacks/use_skills_with_progress.py` for asynchronous review progress. The repository currently targets Python 3.14 or newer and manages dependencies with `uv`.
 
 ## Objective
 

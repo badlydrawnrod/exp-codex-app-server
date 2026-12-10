@@ -8,7 +8,7 @@ from unittest.mock import patch
 from fastapi import HTTPException, Request
 
 import interactive_review_fastapi as server
-from use_skills_html_highlighted import Finding, ReviewResult, ReviewerSummary
+from review_contract import Finding, ReviewResult, ReviewerSummary
 
 
 def sample_review() -> ReviewResult:
@@ -63,7 +63,7 @@ class InteractiveReviewLifecycleTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIsNone(app.state.active_review)
         self.assertIn('signals {"status":"complete"', stream)
-        self.assertIn('"findingCounts":{"all":2,"high":1,"medium":0,"low":1}', stream)
+        self.assertIn('"findingCounts":{"all":2,"high":1,"medium":0,"low":1,"info":0}', stream)
         self.assertIn('selector #findings-navigation', stream)
         self.assertIn('selector #review-document', stream)
         self.assertIn('href="#finding-1"', stream)
@@ -79,7 +79,7 @@ class InteractiveReviewLifecycleTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIsNone(app.state.active_review)
         self.assertIn('signals {"status":"failed"', stream)
-        self.assertIn('"findingCounts":{"all":0,"high":0,"medium":0,"low":0}', stream)
+        self.assertIn('"findingCounts":{"all":0,"high":0,"medium":0,"low":0,"info":0}', stream)
         self.assertIn("Review failed", stream)
         self.assertIn("simulated review failure", stream)
         self.assertIn('data-on:click="@post(\'/reviews\')"', stream)

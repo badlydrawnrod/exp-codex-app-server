@@ -20,11 +20,10 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 HACKS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = HACKS_DIR.parent
 
-# The existing report is an exploratory script rather than an importable package.
-# Add its directory so this server can reuse its schema and renderer directly.
+# Add the experiment directory so the server can import its contract and renderer.
 sys.path.insert(0, str(HACKS_DIR))
+from review_contract import ReviewResult  # noqa: E402
 from use_skills_html_highlighted import (  # noqa: E402
-    ReviewResult,
     render_report,
 )
 from review_operation import (  # noqa: E402
@@ -39,10 +38,19 @@ class ReviewStartRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     reviewers: dict[str, bool] = Field(
-        default_factory=lambda: {"grug": True, "skeptic": True, "aiken": False}
+        default_factory=lambda: {
+            "grug": True,
+            "skeptic": True,
+            "aiken": False,
+            "nasreddin": False,
+            "sisyphus": False,
+            "productionization": False,
+            "emergingPatterns": False,
+        }
     )
     reviewScope: Literal["repository", "current_changes"] = "repository"
     repoPath: str | None = None
+    guidance: str = Field(default="", max_length=4000)
 
 
 @dataclass
@@ -50,6 +58,7 @@ class ReviewSession:
     id: str
     reviewers: list[ReviewerName]
     scope: ReviewScope
+    guidance: str = ""
     repo_path: Path | None = None
     started_at: float = field(default_factory=time.monotonic)
     queue: asyncio.Queue[tuple[str, object]] = field(default_factory=asyncio.Queue)
@@ -95,6 +104,12 @@ def create_app(
             "grug-review": selection.reviewers.get("grug", False),
             "skeptic-review": selection.reviewers.get("skeptic", False),
             "aiken-drum-review": selection.reviewers.get("aiken", False),
+            "nasreddin-review": selection.reviewers.get("nasreddin", False),
+            "sisyphus-review": selection.reviewers.get("sisyphus", False),
+            "productionization-review": selection.reviewers.get(
+                "productionization", False
+            ),
+            "emerging-patterns-review": selection.reviewers.get("emergingPatterns", False),
         }
         reviewers = [name for name, selected in reviewer_signals.items() if selected]
         if not reviewers:
@@ -111,6 +126,7 @@ def create_app(
             reviewers=reviewers,
             scope=selection.reviewScope,
             repo_path=target_repo,
+            guidance=selection.guidance,
         )
         # No await occurs between checking and assigning: one event-loop request wins.
         app.state.active_review = session
@@ -173,6 +189,7 @@ async def review_events(
                 on_activity,
                 on_turn,
                 on_trace,
+                session.guidance,
             )
             await session.queue.put(("complete", result))
         except ReviewInterrupted as error:
@@ -468,7 +485,7 @@ def severity_counts(review: ReviewResult) -> dict[str, int]:
         "all": len(review.findings),
         **{
             severity: sum(finding.severity == severity for finding in review.findings)
-            for severity in ("high", "medium", "low")
+            for severity in ("high", "medium", "low", "info")
         },
     }
 

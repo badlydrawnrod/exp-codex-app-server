@@ -3,53 +3,21 @@ import asyncio
 import json
 from html import escape
 from pathlib import Path
-from typing import Literal
 
 from openai_codex import AsyncCodex, Sandbox, TextInput
-from pydantic import BaseModel, ConfigDict
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import TextLexer, guess_lexer_for_filename
 from pygments.util import ClassNotFound
+from review_contract import (
+    ReviewResult,
+    SourceLocation,
+    review_schema,
+)
 from skill_discovery import discover_bundled_skills
 
 
-class ReviewModel(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-class SourceLocation(ReviewModel):
-    path: str
-    side: Literal["base", "head"]
-    start_line: int | None
-    end_line: int | None
-
-
-class Finding(ReviewModel):
-    title: str
-    severity: Literal["low", "medium", "high"]
-    description: str
-    recommendation: str
-    reviewers: list[str]
-    locations: list[SourceLocation]
-    evidence: str | None
-    impact: str | None
-    confidence: Literal["established", "suspected"] | None
-
-
-class ReviewerSummary(ReviewModel):
-    reviewer: str
-    summary: str
-
-
-class ReviewResult(ReviewModel):
-    summary: str
-    reviewer_summaries: list[ReviewerSummary]
-    findings: list[Finding]
-
-
-review_schema = ReviewResult.model_json_schema()
-SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2}
+SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2, "info": 3}
 
 
 def render_excerpt(repo_path: Path, location: SourceLocation) -> str:
@@ -241,7 +209,7 @@ def render_report(
     if interactive:
         counts = {
             severity: sum(finding.severity == severity for finding in findings)
-            for severity in ("high", "medium", "low")
+            for severity in ("high", "medium", "low", "info")
         }
         datastar_script = (
             '<script type="module" '
@@ -253,13 +221,15 @@ def render_report(
             'data-signals="{severity: \'all\', selectedFinding: \'\', '
             'status: \'idle\', elapsedSeconds: 0, activity: \'Waiting to start\', '
             f'repoPath: {repo_signal}, reviewers: '
-            '{grug: true, skeptic: true, aiken: false}, '
+            "{grug: true, skeptic: true, aiken: false, nasreddin: false, "
+            "sisyphus: false, productionization: false, emergingPatterns: false}, guidance: '', "
             f'reviewScope: \'repository\', findingCounts: {{all: {len(findings)}, '
             f'high: {counts["high"]}, medium: {counts["medium"]}, '
-            f'low: {counts["low"]}}}}}" '
+            f'low: {counts["low"]}, info: {counts["info"]}}}}}" '
             'data-computed:visible-count="$severity == \'all\' ? '
             '$findingCounts.all : $severity == \'high\' ? $findingCounts.high : '
-            '$severity == \'medium\' ? $findingCounts.medium : $findingCounts.low"'
+            '$severity == \'medium\' ? $findingCounts.medium : '
+            '$severity == \'low\' ? $findingCounts.low : $findingCounts.info"'
         )
         filter_controls = "".join(
             f'<button type="button" data-on:click="$severity = \'{severity}\'; '
@@ -272,6 +242,7 @@ def render_report(
                 ("high", "High", counts["high"]),
                 ("medium", "Medium", counts["medium"]),
                 ("low", "Low", counts["low"]),
+                ("info", "Info", counts["info"]),
             )
         )
         filter_controls = (
@@ -298,6 +269,12 @@ def render_report(
             '<label><input type="checkbox" data-bind:reviewers.grug> Grug</label>'
             '<label><input type="checkbox" data-bind:reviewers.skeptic> Skeptic</label>'
             '<label><input type="checkbox" data-bind:reviewers.aiken> Aiken Drum</label>'
+            '<label><input type="checkbox" data-bind:reviewers.nasreddin> Nasreddin</label>'
+            '<label><input type="checkbox" data-bind:reviewers.sisyphus> Sisyphus</label>'
+            '<label><input type="checkbox" data-bind:reviewers.productionization> '
+            'Productionization</label>'
+            '<label><input type="checkbox" data-bind:reviewers.emerging-patterns> '
+            'Emerging Patterns</label>'
             '<label class="scope-label">Scope '
             '<select data-bind:review-scope><option value="repository">Entire repository</option>'
             '<option value="current_changes">Current changes</option></select></label>'
@@ -306,6 +283,11 @@ def render_report(
             'autocomplete="off" spellcheck="false"></label>'
             '<p class="option-help">Use an absolute path or a path beginning with ~. '
             'The field starts with the directory used to launch this server.</p>'
+            '<label class="path-label">Additional review guidance'
+            '<textarea data-bind:guidance maxlength="4000" rows="4" '
+            'placeholder="For example: compare the examples as a family; look for '
+            'shared behavior even where their purposes differ."></textarea></label>'
+            '<p class="option-help">Optional context for the reviewers (up to 4,000 characters).</p>'
             '</fieldset>'
             '<div id="review-controls" class="review-controls">'
             '<button type="button" data-on:click="@post(\'/reviews\')">'
@@ -358,6 +340,7 @@ def render_report(
     .scope-label select {{ padding: .3rem; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 5px; font: inherit; }}
     .path-label {{ display: flex; flex: 1 1 100%; flex-direction: column; gap: .35rem; white-space: normal !important; }}
     .path-label input {{ width: 100%; padding: .45rem .55rem; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 5px; font: inherit; }}
+    .path-label textarea {{ width: 100%; padding: .45rem .55rem; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 5px; font: inherit; resize: vertical; }}
     .option-help {{ flex-basis: 100%; margin: 0; color: var(--muted); font-size: .9rem; }}
     .review-controls button {{ padding: .45rem .7rem; color: var(--paper); background: var(--link); border: 1px solid var(--link); border-radius: 6px; font: inherit; cursor: pointer; }}
     .review-controls button:disabled {{ opacity: .65; cursor: wait; }}
@@ -386,6 +369,7 @@ def render_report(
     .badge.high {{ color: var(--high-ink); background: var(--high-bg); }}
     .badge.medium {{ color: var(--medium-ink); background: var(--medium-bg); }}
     .badge.low {{ color: var(--low-ink); background: var(--low-bg); }}
+    .badge.info {{ color: var(--link); background: var(--wash); }}
     .location {{ margin-top: 1.25rem; }}
     .location h4 {{ margin: 0; font: 600 .95rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }}
     .excerpt-note {{ margin: .2rem 0 .5rem; }}
@@ -437,7 +421,13 @@ def render_report(
 
 async def run_review(repo_path: Path) -> ReviewResult:
     skills_dir = Path(__file__).resolve().parent / "skills"
-    skill_names = ["grug-review", "skeptic-review", "aiken-drum-review"]
+    skill_names = [
+        "grug-review",
+        "skeptic-review",
+        "aiken-drum-review",
+        "nasreddin-review",
+        "sisyphus-review",
+    ]
     skill_mentions = " ".join(f"${name}" for name in skill_names)
     prompt = (
         f"Review the repository at {repo_path} using each explicitly attached skill: "

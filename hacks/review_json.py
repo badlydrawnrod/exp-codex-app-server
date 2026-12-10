@@ -6,13 +6,22 @@ import logging
 import sys
 from pathlib import Path
 
-from review_operation import REVIEWERS, ReviewerName, ReviewScope, run_review
+from review_operation import (
+    DEFAULT_REVIEWERS,
+    REVIEWERS,
+    ReviewerName,
+    ReviewScope,
+    run_review,
+)
 
 logger = logging.getLogger("review_json")
 
 
 async def perform_review(
-    repo_path: Path, reviewers: list[ReviewerName], scope: ReviewScope
+    repo_path: Path,
+    reviewers: list[ReviewerName],
+    scope: ReviewScope,
+    guidance: str = "",
 ):
     async def on_activity(message: str) -> None:
         logger.info("%s", message)
@@ -35,6 +44,7 @@ async def perform_review(
         on_activity,
         on_turn,
         on_trace,
+        guidance,
     )
 
 
@@ -51,7 +61,15 @@ def main() -> int:
         action="append",
         choices=tuple(REVIEWERS),
         dest="reviewers",
-        help="Reviewer to run; repeat to select several (default: all bundled reviewers)",
+        help=(
+            "Reviewer to run; repeat to select several (default: all core bundled "
+            "reviewers; productionization-review and emerging-patterns-review are opt-in)"
+        ),
+    )
+    parser.add_argument(
+        "--guidance",
+        default="",
+        help="Additional context or priorities for the reviewers",
     )
     parser.add_argument(
         "--scope",
@@ -70,7 +88,7 @@ def main() -> int:
     if not repo_path.is_dir():
         parser.error(f"repository path is not a directory: {repo_path}")
 
-    reviewers: list[ReviewerName] = args.reviewers or list(REVIEWERS)
+    reviewers: list[ReviewerName] = args.reviewers or list(DEFAULT_REVIEWERS)
     scope: ReviewScope = args.scope
     logger.info(
         "Reviewing %s with %s",
@@ -78,7 +96,9 @@ def main() -> int:
         ", ".join(REVIEWERS[name] for name in reviewers),
     )
     try:
-        review = asyncio.run(perform_review(repo_path, reviewers, scope))
+        review = asyncio.run(
+            perform_review(repo_path, reviewers, scope, args.guidance)
+        )
     except Exception:
         logger.exception("Review failed")
         return 1

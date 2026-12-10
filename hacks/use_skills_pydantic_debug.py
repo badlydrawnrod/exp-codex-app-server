@@ -20,7 +20,7 @@ class SourceLocation(ReviewModel):
 
 class Finding(ReviewModel):
     title: str
-    severity: Literal["low", "medium", "high"]
+    severity: Literal["info", "low", "medium", "high"]
     description: str
     recommendation: str
     reviewers: list[str]
@@ -46,6 +46,8 @@ async def main(repo_path: Path):
     skill_specs = [
         ("grug-review", skills_dir / "grug-review/SKILL.md"),
         ("skeptic-review", skills_dir / "skeptic-review/SKILL.md"),
+        ("nasreddin-review", skills_dir / "nasreddin-review/SKILL.md"),
+        ("sisyphus-review", skills_dir / "sisyphus-review/SKILL.md"),
     ]
     skills = [SkillInput(name=name, path=str(path)) for name, path in skill_specs]
     skill_mentions = " ".join(f"${name}" for name, _ in skill_specs)
@@ -88,7 +90,7 @@ async def main(repo_path: Path):
             raise RuntimeError("No final response")
 
         review = ReviewResult.model_validate_json(final_response)
-        severity_rank = {"high": 0, "medium": 1, "low": 2}
+        severity_rank = {"high": 0, "medium": 1, "low": 2, "info": 3}
         review.findings.sort(key=lambda finding: severity_rank[finding.severity])
 
         print(review.model_dump_json(indent=2))
@@ -96,7 +98,10 @@ async def main(repo_path: Path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Review a repository using the bundled Grug and Skeptic skills."
+        description=(
+            "Review a repository using the bundled Grug, Skeptic, Nasreddin, "
+            "and Sisyphus skills."
+        )
     )
     parser.add_argument("repo", type=Path, help="Path to the repository to review")
     args = parser.parse_args()
