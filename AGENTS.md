@@ -26,5 +26,6 @@ independently of live progress and presentation. Check which JSON runner the
 consumer uses. Their output shapes differ.
 
 Use [verification evidence](docs/engineering.md#verification-evidence) for
-completion claims. When guidance needs to change, clarify the owning document
-first. Keep this entry point short.
+completion claims. For documentation, follow the guidance on
+[writing for people and agents](docs/engineering.md#writing-for-people-and-agents).
+Clarify the owning document first. Keep this entry point short.

@@ -37,6 +37,26 @@ or a linked spec, and responsibility or dependency decisions in
 [architecture](architecture.md). Update the affected account when the change
 makes it inaccurate. Keep temporary progress out of lasting guidance.
 
+### Writing for people and agents
+
+Start with the reader's task. Use [Diátaxis](https://diataxis.fr/) to choose
+the kind of help they need. A tutorial guides a first success, a how-to guide
+solves a specific task, reference describes exact behaviour, and explanation
+gives the reasons behind a decision. Separate these when mixing them makes
+the answer harder to find. A short document may need only one.
+
+Use the [ISO 24495-1 plain language principles](https://www.iso.org/standard/78907.html)
+to check whether readers get what they need and can find, understand and use
+it. Put prerequisites before actions, use familiar terms and show how to
+recognise success. Try following the instructions from the reader's starting
+point.
+
+For agents, use task headings and direct links to the source of a decision.
+For example, an agent adding a JSON consumer needs the
+[output comparison](specs/SPEC.md#review-output) to choose a parser and the
+[architecture](architecture.md#composable-review-tools) to understand why
+rendering should work independently of review execution.
+
 ## Specifications
 
 Before implementing new behaviour that callers should be able to rely on,

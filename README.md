@@ -4,8 +4,10 @@ Small experiments with the Codex app-server Python SDK. These scripts are
 exploratory examples, not a supported package or production tool; APIs and
 behavior may change or break.
 
-Each script explores a specific idea. They are not intended to form a unified
-application or a stable interface.
+We're developing [small, composable review tools](docs/architecture.md#composable-review-tools).
+The goal is to run a review once and reuse its findings in reports, interactive
+applications and follow-up tools. The current scripts explore parts of that
+workflow and still have [different JSON formats](docs/specs/SPEC.md#review-output).
 
 ## Repository commands
 
@@ -23,58 +25,66 @@ start with [AGENTS.md](AGENTS.md).
 
 ## Review a repository with bundled skills
 
-The review script accepts the repository to review as a positional argument. It
-loads the Grug, Skeptic, Aiken Drum, Nasreddin, and Sisyphus skills relative to
-the script, so the skills stay the same regardless of your current directory.
+### Save your first review
+
+With Codex configured, run this from the project root. Replace
+`/path/to/repository-to-review` with the directory you want Codex to inspect.
+Choose a fresh output filename if you want to keep an existing `review.json`.
 
 ```bash
-uv run --project /path/to/exp-codex-app-server \
-  /path/to/exp-codex-app-server/hacks/use_skills_pydantic.py \
-  /path/to/repository-to-review
+uv run --locked python hacks/review_json.py /path/to/repository-to-review > review.json
 ```
 
-The target repository is used as the Codex thread's working directory.
-Add `--guidance "..."` to either review command to supply repository context,
-priorities, or a cross-example perspective for the reviewers.
+Progress and errors appear in the terminal. On success, open `review.json`
+and look for `summary`, `reviewer_summaries` and `findings`. An empty
+`findings` list is a valid result.
 
-For machine-readable output, use the JSON-only runner. It runs all five
-bundled reviewers by default, writes only the validated JSON result to stdout,
-and sends progress and errors to stderr:
+### Inspect the Python and JSON representations
+
+To see both representations in the terminal, run the Pydantic example.
+This starts a new review.
 
 ```bash
-uv run --project /path/to/exp-codex-app-server \
-  /path/to/exp-codex-app-server/hacks/review_json.py \
-  /path/to/repository-to-review > review.json
+uv run --locked python hacks/use_skills_pydantic.py /path/to/repository-to-review
 ```
 
-Repeat `--reviewer grug-review`, `--reviewer skeptic-review`,
-`--reviewer aiken-drum-review`, `--reviewer nasreddin-review`, or
-`--reviewer sisyphus-review` to select core reviewers. Add
-`--reviewer productionization-review` to look across examples for shared
-capabilities that may merit a coherent production interface. Add
-`--reviewer emerging-patterns-review` to explore emerging concepts, workflows,
-and capabilities across experiments, with evidence and possible next steps.
-Informational findings use the `info` severity for observations that are not
-necessarily problems. Use
-`--scope current_changes` to review staged, unstaged, and relevant untracked
-changes.
+### Compare shared and independent reviewer threads
 
-To compare execution in one thread with independent reviewer threads, use the
-separate JSON experiment:
+Run two reviewers independently and save the session, including any failures.
 
 ```bash
-uv run --project /path/to/exp-codex-app-server \
-  /path/to/exp-codex-app-server/hacks/review_threads_json.py \
+uv run --locked python hacks/review_threads_json.py \
   /path/to/repository-to-review --mode separate \
-  --reviewer grug-review --reviewer emerging-patterns-review > review.json
+  --reviewer grug-review --reviewer emerging-patterns-review > session.json
 ```
 
 Use `--mode together` (the default) for one shared thread. Separate mode runs
 one thread per reviewer concurrently with the same scope and guidance. The JSON
 contains each run's status and result. Failures are included
 in the output and produce a nonzero exit status, including for partial success.
-Progress goes to stderr. The experiment accepts `--scope` and `--guidance` as
-in the JSON runner.
+Progress goes to stderr.
+
+### Reviewer and option reference
+
+The review scripts use the target repository as the Codex working directory
+and load skills bundled with the scripts. Use `--guidance "..."` to supply
+context or priorities. The five default reviewers are Grug, Skeptic, Aiken
+Drum, Nasreddin and Sisyphus.
+
+Both [JSON runners](docs/specs/SPEC.md#review-output) support the following options.
+
+| Option | Effect |
+| --- | --- |
+| `--reviewer NAME` | Select only the named reviewers. Repeat once per reviewer. |
+| `--scope repository` | Review the whole repository (default). |
+| `--scope current_changes` | Review staged, unstaged and relevant untracked changes. |
+
+The default reviewer names are `grug-review`, `skeptic-review`,
+`aiken-drum-review`, `nasreddin-review` and `sisyphus-review`.
+Use `productionization-review` to identify shared capabilities that could
+benefit from a common interface. Use `emerging-patterns-review` to explore
+recurring concepts and workflows. Findings marked `info` can describe
+observations that need no corrective action.
 
 ## Run an interactive review server
 
@@ -82,8 +92,7 @@ Run the FastAPI experiment from this checkout. It starts with an empty report
 and lets you run the bundled Codex reviewers from the page.
 
 ```bash
-uv run --project /path/to/exp-codex-app-server \
-  /path/to/exp-codex-app-server/hacks/interactive_review_fastapi.py
+uv run --locked python hacks/interactive_review_fastapi.py
 ```
 
 Open <http://127.0.0.1:8000/>. The server binds to loopback by default. Use

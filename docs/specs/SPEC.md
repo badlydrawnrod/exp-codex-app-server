@@ -2,8 +2,9 @@
 
 ## Review output
 
-**Current experiment.** This describes the existing scripts. No stable
-interchange format has been accepted here.
+**Current experiments.** The [accepted direction](../architecture.md#composable-review-tools)
+calls for reusable review data. The scripts below do not yet share a versioned
+interchange format.
 
 Both JSON commands send progress to stderr. The shared
 [ReviewResult](../../hacks/review_contract.py) contains a summary, per-reviewer
