@@ -1,0 +1,29 @@
+# Behaviour index
+
+## Review output
+
+**Current experiment.** This describes the existing scripts. No stable
+interchange format has been accepted here.
+
+Both JSON commands send progress to stderr. The shared
+[ReviewResult](../../hacks/review_contract.py) contains a summary, per-reviewer
+summaries and findings. Consult the model for exact fields and nullability.
+
+| Command | What a consumer receives on stdout |
+| --- | --- |
+| [review_json.py](../../hacks/review_json.py) | One validated `ReviewResult` on success. A review exception produces no result and exits nonzero. |
+| [review_threads_json.py](../../hacks/review_threads_json.py) | A session with `mode`, `status` and `runs`, even in together mode. Each run retains its reviewers and either a result or an error. Partial and failed sessions exit nonzero. |
+
+A successful review may have zero findings. In separate mode, a consumer
+can still use successful runs when another fails. Check both the exit code
+and the session status before treating coverage as complete.
+
+## Interactive review
+
+See the [current user workflow](../../README.md#run-an-interactive-review-server)
+and [lifecycle tests](../../hacks/test_interactive_review_fastapi.py) for
+completion, cancellation, failure, disconnect and concurrent start behaviour.
+
+Add lasting contracts here or link a focused document from this index.
+Follow the [specification rules](../engineering.md#specifications) when
+recording decisions.

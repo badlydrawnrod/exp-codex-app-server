@@ -7,6 +7,20 @@ behavior may change or break.
 Each script explores a specific idea. They are not intended to form a unified
 application or a stable interface.
 
+## Repository commands
+
+Use Python 3.14 or newer and uv. From the repository root, install the locked
+dependencies and run the local tests.
+
+```bash
+uv sync --locked
+uv run --locked python -m unittest discover -s hacks -v
+```
+
+The lifecycle tests use a stub review operation and need no Codex credentials.
+Live reviews require a working local Codex setup. For contributor guidance,
+start with [AGENTS.md](AGENTS.md).
+
 ## Review a repository with bundled skills
 
 The review script accepts the repository to review as a positional argument. It

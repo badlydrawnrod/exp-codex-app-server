@@ -1,0 +1,22 @@
+# Skills for contributors
+
+Use the relevant workflow for the requested scope. Each link opens the
+instructions directly.
+
+| Workflow | Use it to |
+| --- | --- |
+| [Skeptic](../hacks/skills/skeptic-review/SKILL.md) | Test assumptions before substantial planning or challenge the evidence for a result. |
+| [Grug](../hacks/skills/grug-review/SKILL.md) | Identify unnecessary complexity and maintenance costs. |
+| [API review](../.agents/skills/api-review/SKILL.md) | Try an interface from a caller's perspective, including composition and failure cases. |
+| [Architecture review](../.agents/skills/architect-review/SKILL.md) | Check established responsibilities and dependencies against the [architecture](architecture.md). |
+| [Mechanical enforcement](../.agents/skills/mechanical-enforcement/SKILL.md) | Protect an agreed property with a proportionate automated check. |
+| [Prepare PR](../.agents/skills/prepare-pr/SKILL.md) | Draft a title and description from the actual diff and verification evidence. |
+
+## Runtime reviewers
+
+The review experiments load selected skills from
+[`hacks/skills/`](../hacks/skills/) by exact path. Grug and Skeptic already
+live there and can also be read directly by contributors. The four workflows
+under `.agents/skills/` are for contributors. Adding one there does not add a
+reviewer to the CLI or web app. See the [review commands](../README.md#review-a-repository-with-bundled-skills)
+for runtime selection.
