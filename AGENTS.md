@@ -4,8 +4,16 @@ Start with the requested outcome and what would demonstrate success. This is a
 collection of Python experiments. Most work starts in `hacks/`. The installed
 entry point under `src/` is a placeholder.
 
-- **Implement a change.** Trace the relevant entry point to its callers and
-  tests. Consult the [behaviour index](docs/specs/SPEC.md) and the applicable
+When discussing direction, evaluating designs, proposing experiments or
+making consequential engineering decisions, read the
+[Repository Operating System philosophy](docs/philosophy.md). Use it to
+challenge assumptions about what the repository can do for people and agents.
+It describes our motivation and grants no authority to implement a proposal.
+
+- **Implement a change.** Start with a comparable component and
+  [follow its useful conventions](docs/engineering.md#make-components-predictable).
+  Trace the relevant entry point to its callers and tests. Consult the
+  [behaviour index](docs/specs/SPEC.md) and the applicable
   [engineering guidance](docs/engineering.md). Use the
   [repository commands](README.md#repository-commands) for setup and checks.
 - **Discuss or change a contract.** Follow the

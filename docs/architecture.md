@@ -1,5 +1,9 @@
 # Architecture
 
+The [Repository Operating System philosophy](philosophy.md) explains why
+we are exploring composition. This document records the direction chosen
+for review tools and describes how the current experiments fit together.
+
 ## Composable review tools
 
 **Accepted direction.** On 11 December 2026 the developer confirmed that

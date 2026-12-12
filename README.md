@@ -1,8 +1,10 @@
 # exp-codex-app-server
 
-Small experiments with the Codex app-server Python SDK. These scripts are
-exploratory examples, not a supported package or production tool; APIs and
-behavior may change or break.
+These experiments with the Codex app-server Python SDK explore the
+[Repository Operating System](docs/philosophy.md) idea. How can a repository
+give people and agents enough context to make and verify a change without
+having to reconstruct earlier conversations? The scripts are exploratory
+and their interfaces may change.
 
 We're developing [small, composable review tools](docs/architecture.md#composable-review-tools).
 The goal is to run a review once and reuse its findings in reports, interactive

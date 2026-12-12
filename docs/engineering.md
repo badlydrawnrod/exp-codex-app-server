@@ -2,15 +2,44 @@
 
 ## Learn in small steps
 
-Following Dave Farley's *Modern Software Engineering*, make small changes
-that answer a question or deliver an observable outcome. Establish what
-already works, try the smallest useful experiment and adjust the design in
-light of the result. Record significant limitations alongside the conclusion.
+Apply the [Repository Operating System philosophy](philosophy.md) by starting
+with a question or observable outcome. Establish what already works, try
+the smallest useful experiment and adjust the design in light of the result.
+Record significant limitations alongside the conclusion.
 
-Following John Ousterhout's *A Philosophy of Software Design*, judge a
-module by how much complexity it hides from its callers. Keep related
-decisions together. A useful boundary here lets a caller work with findings
-without understanding Codex turns, HTML or server-sent events.
+## Make components predictable
+
+When adding or changing a component, start with a working example of the
+same kind. Follow its conventions for names, layout, entry points, inputs,
+outputs, errors and tests where the responsibilities match. Keep internal
+choices local. A repeated detail in an experiment may be incidental.
+
+Try using the new component from the example alone. Can a contributor predict
+where to start, connect a compatible input and check the result? If they need
+to read implementation code to discover a special case, simplify the interface
+or make the difference explicit at the point of use. For example, both
+[JSON runners](specs/SPEC.md#review-output) write JSON, but a consumer of a
+single review cannot directly consume a session with partial failures.
+
+### Enforce agreed conventions mechanically
+
+For a recurring, well-understood rule, make the conventional choice easy
+and give fast feedback when it is broken.
+
+- Prefer a design that prevents mistakes. Use formatters for routine style
+  choices and consider a scaffold when people repeatedly assemble the same
+  structure by hand.
+- Use static analysis for code and dependency rules, structural checks for
+  required locations and names, and contract tests for how components fit.
+  Choose the simplest reliable mechanism that covers the risk.
+- Make failures actionable. Identify the component, what was expected, what
+  was found and how to correct it. Check that a representative mistake fails
+  and a legitimate variation passes.
+
+Keep the rationale for important rules discoverable. Avoid requiring empty
+files or extra layers just to make directories look alike. The
+[mechanical enforcement skill](../.agents/skills/mechanical-enforcement/SKILL.md)
+can help assess a specific rule.
 
 ## Design and testing
 
