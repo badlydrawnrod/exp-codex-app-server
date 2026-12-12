@@ -1,39 +1,31 @@
-# Agent instructions
+# Working in this repository
 
-Start with the requested outcome and what would demonstrate success. This is a
-collection of Python experiments. Most work starts in `hacks/`. The installed
-entry point under `src/` is a placeholder.
+Most code lives in `hacks/`. The installed entry point in `src/` is a placeholder.
+Start with the requested outcome and how you could check it. Before substantial or
+overlapping work, check `plans/active/` if present.
 
-When discussing direction, evaluating designs, proposing experiments or
-making consequential engineering decisions, read the
-[Repository Operating System philosophy](docs/philosophy.md). Use it to
-challenge assumptions about what the repository can do for people and agents.
-It describes our motivation and grants no authority to implement a proposal.
+| Task | Start here |
+| --- | --- |
+| Review or advise | Check the requested scope against the [behaviour index](docs/specs/SPEC.md). Choose a [skill](docs/skills.md) if useful. Leave files unchanged unless asked to edit. |
+| Discuss direction, design an experiment or make a consequential decision | Read the [Repo OS philosophy](docs/philosophy.md). Separate open questions from [accepted decisions](docs/architecture.md). |
+| Change code | Find a [comparable component](docs/architecture.md#shared-review-path). Check [current behaviour](docs/specs/SPEC.md), callers and tests. Follow [local conventions](docs/engineering.md#make-components-predictable). |
+| Add or change a contract | [Update the spec](docs/engineering.md#specifications) before implementation. Only the developer accepts lasting requirements. |
+| Prepare a PR | [Draft from the actual diff and evidence](.agents/skills/prepare-pr/SKILL.md). |
+| Write documentation | [Update the owning document](docs/engineering.md#writing-for-people-and-agents). |
+| Plan or resume work | Follow the [plan guide](plans/README.md). Check [closure](plans/README.md#maintain-and-close-the-plan) before claiming completion or preparing the final PR. |
 
-- **Implement a change.** Start with a comparable component and
-  [follow its useful conventions](docs/engineering.md#make-components-predictable).
-  Trace the relevant entry point to its callers and tests. Consult the
-  [behaviour index](docs/specs/SPEC.md) and the applicable
-  [engineering guidance](docs/engineering.md). Use the
-  [repository commands](README.md#repository-commands) for setup and checks.
-- **Discuss or change a contract.** Follow the
-  [specification rules](docs/engineering.md#specifications). Only the developer
-  can accept lasting requirements. An experiment can proceed while its design
-  is still proposed.
-- **Create or resume a plan.** Follow the [plan guide](plans/README.md).
-  Check `plans/active/` if present before substantial or overlapping work.
-  Apply the [closure rule](plans/README.md#maintain-and-close-the-plan)
-  before reporting planned work complete or preparing its final PR.
-- **Review or advise.** Check the requested scope against the relevant
-  contracts. Use the [skills catalogue](docs/skills.md) for focused reviews.
-  Leave the work unchanged unless edits are requested.
+For layout, dependency or shared behaviour changes, check the
+[architecture](docs/architecture.md) first. Keep validated results separate
+from live events. The two [JSON runners](docs/specs/SPEC.md#review-output)
+return different shapes.
 
-Read [architecture](docs/architecture.md) when changing dependencies, shared
-review behaviour or repository layout. Keep validated review data usable
-independently of live progress and presentation. Check which JSON runner the
-consumer uses. Their output shapes differ.
+## Check a change
 
-Use [verification evidence](docs/engineering.md#verification-evidence) for
-completion claims. For documentation, follow the guidance on
-[writing for people and agents](docs/engineering.md#writing-for-people-and-agents).
-Clarify the owning document first. Keep this entry point short.
+Run focused checks from the repository root. The local suite needs no Codex credentials.
+
+```bash
+uv run --locked python -m unittest discover -s hacks -v
+```
+
+See [setup](README.md#repository-commands). Report [what you checked](docs/engineering.md#verification-evidence),
+what happened and what remains unverified.

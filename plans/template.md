@@ -1,30 +1,24 @@
-# [Short, descriptive task name]
+# [Task]
 
 ## Objective
 
-Describe the outcome and who benefits in one or two sentences.
+Who benefits? What observable results would demonstrate success?
 
-**Success criteria**
+## Scope
 
-- State an observable result that would show the objective has been achieved.
-
-## Scope and references
-
-Name the affected area, any relevant behavior to preserve, and limits that
-matter to this work. Link applicable specs or architecture decisions.
+Link relevant decisions and name behaviour to preserve.
 
 ## Work
 
-- [ ] **Step and observable outcome.** Name the starting point or prerequisite
-  if useful. Give the checkpoint action or command, setup, and expected result.
-- [ ] **Close the plan.** Apply the closure rule in the repository's
-  `plans/README.md` before reporting completion or preparing the final PR.
+List steps in dependency order.
 
-## Verification
+- [ ] [Outcome] — Give the setup, check and expected result.
+- [ ] Close the plan using `plans/README.md`.
 
-Give the checked state, command or review scope, observed result and gaps.
+## Evidence
+
+Record the checked state, actions, results and gaps.
 
 ## Next action
 
-State the first feasible action and where to start. Record decisions, open
-questions, or blockers if they matter for resuming the work.
+Give a starting point. Note decisions, rationale and unresolved questions.
