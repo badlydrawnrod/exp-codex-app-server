@@ -1,9 +1,14 @@
 # Discover the review application incrementally
 
+**Paused after experiment 7.** Wait for explicit developer approval before
+starting experiment 8.
+
 ## Objective
 
 A developer can save a review once. Another person or program can inspect,
 filter and present it later without Codex or the original conversation.
+They can recover the original intent, assess coverage and trace a proposed
+change back to the observation that prompted it.
 A caller can change how the review runs without rewriting those consumers.
 Readers can tell what source was reviewed. Never silently present different
 code as evidence for a finding.
@@ -130,6 +135,54 @@ a change when the evidence supports it.
   which run failed and whether a filter removed all findings. If a bare
   result loses coverage information, preserve session context and record
   the limitation before choosing a merge contract.
+
+## Next experiments
+
+Use the [revised architectural direction](../../docs/architecture.md#composable-review-tools)
+to guide these checks. Keep new formats provisional. Reuse the same saved
+examples across experiments so we can see where meaning is lost.
+
+- [x] **7. Can a saved review preserve its intent?** Start with the
+  [request](../../src/exp_codex_app_server/review_operation.py) and
+  [session](../../src/exp_codex_app_server/review_session.py). Hold the
+  findings constant while varying scope and guidance independently.
+  Save a single run and a partially successful session. In a fresh process
+  without Codex or the original checkout, recover the target, scope,
+  guidance, requested lenses, reviewer, run grouping, reported attribution
+  and failures. Check that missing attribution stays visible.
+
+  Test [source identity](../../docs/architecture.md#identifying-the-reviewed-source)
+  with a known working file, a different index version at the same path,
+  a pinned snapshot and an unknown source. Repeat the step 2 change and
+  deletion cases after saving and reloading. Check that no other run or
+  checkout can silently supply evidence. Record which facts the application
+  can establish, which need reviewer support and what older files lack.
+  Decide what must travel before committing to a versioned format.
+
+- [ ] **8. Can an independent tool propose fixes from a selection?**
+  Select findings by severity from a saved session. Pass the selection
+  as JSON to a separate program that produces inspectable proposals.
+  Give it no access to reviewer internals, report text or the conversation.
+  Trace each proposal to its original run, finding and supporting evidence
+  even when two findings have the same title or the display order changes.
+
+  Compare empty success, zero matches, partial coverage and total failure.
+  Change the target file and try missing evidence. Check that the consumer
+  explains any uncertainty or reason it cannot propose a change. Verify
+  the target stays unchanged. Record what identifiers and context the
+  selection needs. Applying proposals and merging findings are out of scope.
+
+- [ ] **9. Can the web app use saved and live reviews alike?** Open a
+  saved session in [FastAPI and Datastar](../../hacks/interactive_review_fastapi.py)
+  without starting Codex. Feed the same data through a controlled live
+  review. Compare both views with the offline reports for attribution,
+  failures, counts, severity selection and source status. Exercise navigation
+  in a browser, including partial coverage and zero matches.
+
+  Try rendering the page and Datastar fragments from shared functions.
+  Check that viewing saved data needs no live task and that cancellation,
+  disconnect and restart still pass the [lifecycle checks](../../hacks/test_interactive_review_fastapi.py).
+  Record what can be shared and what belongs to the live connection.
 
 - [ ] Compare the outcomes with the objective and [close the plan](../README.md#maintain-and-close-the-plan).
 
@@ -361,12 +414,62 @@ on source evidence. No change to agent guidance was needed.
 
 ## Objective check and next action
 
-All six experiments have evidence. Saved results and sessions support
+Experiments 1–6 have evidence. Saved results and sessions support
 offline inspection, filtering and presentation. The two reviewers share
 an operation. The [source identity objective](../../docs/architecture.md#identifying-the-reviewed-source)
 remains open. Saved coordinates cannot identify the revision examined.
 Session reports mark locations unverified and reject reusing one run’s
 source resolver across runs.
 
-Paused at checkpoint 6. Decide with the developer whether to investigate
-source identity next or explicitly defer it before closing the plan.
+A controlled reviewer returned identical session JSON for a whole-repository
+request and a current-changes request with extra guidance. The saved outcome
+alone cannot explain the request.
+
+On 14 December 2026 the developer approved the revised direction and
+experiments 7–9, then requested experiment 7.
+
+### Step 7 — intent and source prototypes
+
+The developer requested experiment 7 with the architectural guidance and
+plan edits uncommitted over `110e631`. [Experimental prototypes](../../hacks/review_artifact.py)
+combine declared intent, session outcomes and per-run captures. A controlled
+session and its saved capture were reloaded in a fresh process. Separate tests
+vary scope and guidance, preserve missing attribution and check partial
+failure and a single run. These examples use stubs and explicit capture.
+
+A temporary Git repository had different HEAD, index and working bytes at
+the same path. [Source tests](../../hacks/test_source_artifact.py) reload
+captures and exercise both reports against changed or deleted files and a
+missing snapshot, with and without excerpts. Unknown and ambiguous sources
+remain unverified. Only a caller-selected path is read. All 53 local tests
+passed. No live Codex review ran.
+
+**Findings.** The application can record the request and bytes it captures.
+It cannot infer from a digest what Codex examined. A pinned source also
+needs a retrievable snapshot and retention policy. Older JSON lacks intent
+and capture metadata. Under the single-user assumption, a known working
+file captured at completion is useful with the accepted risk of edits.
+
+The first prototype associated captures by session content. Independent
+sessions with identical results could therefore share a digest. The combined
+prototype assigns an identity per session and rejects accidental cross-session
+reuse. An independent review found that this identity and the declared intent
+remain editable JSON. They do not authenticate provenance or protect against
+intentional modification. A second review finding showed unbound captures
+could be attached after the fact. The capture function now rejects them.
+
+**Recommendation.** Preserve request, reviewer, run outcomes, location,
+source identity and optional excerpts. Keep source association scoped to a
+run and mark unknown identity explicitly. Treat the prototype format and
+identifier as exploratory. The current production commands do not collect
+or emit these artefacts. The design for snapshot retrieval, capture at the
+reviewer boundary, durable identifiers and version compatibility remains
+open. This experiment does not establish the identity of sources Codex reads.
+
+**Delegation.** Luna High investigated source identity and built the prototypes.
+We added the reloaded report matrix and single-run test. A fresh Luna review
+identified the association flaws above. Terra orchestrated this step, although
+the plan specifies Astra. The combined wrapper was checked separately by Luna.
+
+**Next action.** Paused at checkpoint 7. Await explicit approval before
+experiment 8.

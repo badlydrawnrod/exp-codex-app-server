@@ -7,6 +7,20 @@ A reviewer can produce findings without knowing who will consume them.
 A consumer can interpret them without knowing how to run the reviewer.
 See the [Repo OS philosophy](philosophy.md) and [current behaviour](specs/SPEC.md).
 
+**Revised direction, 14 December 2026.** Build a small Python library with
+a provider-independent core. Make a self-describing, versioned review
+session the default artefact to save, even for one run. Keep a successful
+`ReviewResult` available for explicit extraction. Extracting it loses the
+request and any failures in other runs.
+
+**Architectural test.** Can a person or program with only the saved review
+tell what was requested, what was examined, what was observed and what
+remains uncertain?
+
+Today the [two JSON commands](specs/SPEC.md#review-output) still have
+distinct outputs. The session records outcomes but omits the original
+scope and guidance. The revised direction leaves their migration open.
+
 ## Review vocabulary
 
 **Working vocabulary.** Use these distinctions in design discussions.
@@ -17,8 +31,11 @@ The names are provisional. Only some have corresponding Python types today.
 | Review lens (`ReviewLens`) | A perspective on what to look for. Grug looks for unnecessary complexity. Skeptic challenges assumptions. A bundled skill supplies instructions for a lens. |
 | Reviewer | The capability that performs a review. A Codex-backed reviewer can apply several lenses in one run. |
 | Review request | The target, scope, selected lenses and guidance for a review. |
-| Review run | One attempt to perform a review. It may succeed, fail or be cancelled. A session groups runs and can partially succeed. |
+| Review run | One attempt to perform a review. It may succeed, fail or be cancelled. |
+| Review session | The original request and its runs, including their outcomes and known source identities. A session can partially succeed. |
 | Review result (`ReviewResult`) | The validated summary, per-lens summaries and attributed findings from a successful review. Zero findings is a valid result. |
+| Finding | An observation with attribution, locations and any supporting evidence. |
+| Review selection | A subset of findings that retains the selection criteria and enough context to explain coverage and omissions. |
 | Review event | A notification about the work in progress. Tool commands and output deltas are implementation diagnostics. |
 | Observer | Receives live events, for example to display progress. |
 | Renderer | Presents a result as a report or view. |
@@ -36,35 +53,49 @@ These are design goals. The [current experiments](#shared-review-path)
 implement parts of them. The core owns the domain model and the contracts
 on both sides of a review.
 
-- **Driving API.** CLI, web and Python callers ask the same review operation
-  to run or cancel work. The operation coordinates grouping, progress,
-  completion and failure.
-- **Driven API.** The core calls a reviewer to perform the work. An adapter
-  translates between the core contract and a provider such as Codex. Only
-  the adapter needs to understand how to interrupt a Codex turn.
-- **Notifications.** Observers can present live progress. Callers can obtain
-  the outcome without subscribing to events or parsing a transcript.
-- **Interchange.** Use typed Python values internally and versioned JSON
-  between processes. A JSON round trip should preserve the result. Keep
-  progress off machine-readable stdout.
-- **Presentation.** Render saved results as Markdown, navigable standalone
-  HTML or interactive views without invoking Codex. Keep FastAPI and Datastar
-  in the web presentation layer.
-- **Further use.** Filters and mergers preserve attribution. A finding can
-  inform an assessment or proposed change. It never authorises an edit.
+- **Driving API.** CLI, web and Python callers choose a reviewer and invoke
+  shared operations. The core runs one review or groups runs into a session
+  and accounts for their outcomes. Grouping currently lives in the
+  [session CLI](../hacks/review_threads_json.py).
+- **Driven API.** The core calls a reviewer through an async callable.
+  Each reviewer owns its lens catalogue and rejects unsupported requests.
+  The Codex adapter owns skill discovery and turn handling. Its optional
+  diagnostics stay outside the shared progress contract.
+- **Observation.** Callers own asyncio tasks and can cancel them. Reviewers
+  own cleanup. An optional callback supplies display messages. The task
+  supplies the outcome independently of any transcript.
+- **Interchange.** Use typed values inside the library and versioned JSON
+  between programs. Keep progress off stdout. Separate the reviewer
+  response schema from the format we save. The reviewer supplies
+  observations. The application records the request and execution facts
+  it can establish, including which reviewer ran.
+- **Selection.** Let tools select findings independently of rendering.
+  Preserve run boundaries, attribution, failures and original counts.
+  A finding can inform an inspectable proposal. It never authorises an edit.
+- **Presentation.** Markdown, standalone HTML and interactive views share
+  selection and evidence rules. Compose full HTML pages and individual
+  fragments from shared rendering functions. Keep FastAPI, Datastar and
+  live connection state in the web layer.
+
+## Making components predictable
+
+Promote proven components from `hacks/` into the library by responsibility.
+Keep model, operations, selection, source resolution and interchange easy
+to find. Group reviewer adapters, presentation, CLI and web code separately.
+Let concrete examples settle names and layout before moving files.
+
+Protect these boundaries with [mechanical checks](engineering.md#enforce-agreed-conventions-mechanically).
+Check that the core cannot import adapters or presentation, that offline
+consumers work without Codex or web imports, and that reviewers and
+renderers pass shared contract examples. Keep saved fixtures for round-trip
+and compatibility checks as the format evolves.
 
 ## Open questions and experiments
 
-| Question | Experiment that could answer it |
-| --- | --- |
-| What must travel with a review? | Render the same saved JSON as Markdown and HTML after the checkout changes. Check which excerpts or revision details are needed to avoid misleading readers. |
-| Where does provider knowledge leak out? | Substitute a deterministic reviewer for Codex. Try completion and cancellation with and without an observer. Check whether callers need provider-specific types. |
-| What must a session preserve? | Fail one of two independent runs. Try filtering and combining the remaining findings without losing attribution or implying complete coverage. |
-
-Use the evidence to settle API signatures, event and error shapes, JSON
-versioning and compatibility, command names and package layout. These
-experiments are proposals. See the [specs](specs/SPEC.md) for what callers
-can rely on today.
+The next experiments test what a saved session must carry, how a separate program can refer to
+selected findings and how the web app can reuse saved and live reviews.
+The exact JSON format, compatibility policy, finding identity, handling
+of cancellation in saved sessions and command names remain open.
 
 ## Shared review path
 
@@ -123,6 +154,12 @@ Keep both observations until we know how to establish equivalence. A source
 capture for one run cannot verify another run's locations.
 
 ### Identifying the reviewed source
+
+Keep three questions separate. A location says where to look. Source
+identity says which bytes were examined. Evidence records what supports
+the observation. Establish identity during the run when possible. Mark it
+unverified when unknown. A comparison side (`base` or `head`) can refer to
+either a pinned snapshot or a transient file.
 
 **Single-user assumption.** The user accepts the consequences of changing
 files during a review. For a finding known to refer to the working file,
