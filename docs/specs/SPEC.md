@@ -26,6 +26,20 @@ A successful review may have zero findings. In separate mode, a consumer
 can still use successful runs when another fails. Check both the exit code
 and the session status before treating coverage as complete.
 
+### Substituting a reviewer
+
+**Experiment.** The single-result command defaults to `--engine codex`.
+With `--engine pyproject`, the only lens is `toml-syntax`. It checks the
+working copy of `pyproject.toml` at the root of the target directory.
+Valid TOML yields zero findings. A TOML syntax error yields one finding
+with the parser diagnostic. Both outcomes are successful reviews.
+
+The input must be a readable, regular UTF-8 file. Missing files and
+symlinks fail the run. The check accepts only repository scope and no
+free-text guidance. Unsupported requests fail with a diagnostic on stderr,
+a nonzero exit and no result. A caller
+must be able to distinguish an incomplete check from valid TOML.
+
 ## Saved reports
 
 **Current experiment.** The [report command](../../README.md#render-a-saved-review-offline)

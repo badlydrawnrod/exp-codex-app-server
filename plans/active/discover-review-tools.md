@@ -108,7 +108,7 @@ a change when the evidence supports it.
   what the operation can verify, what only the reviewer knows and when a
   location must remain unverified. Leave the storage format open.
 
-- [ ] **4. Can a second reviewer replace Codex?** Supply a deterministic
+- [x] **4. Can a second reviewer replace Codex?** Supply a deterministic
   reviewer for the same operation. Run the same caller and renderers with
   each implementation. Compare behaviour on success and failure, without
   requiring identical findings. If switching requires a provider check in
@@ -250,8 +250,39 @@ the CLI tests. We simplified the stubs, used SDK notification types and
 checked the remaining callers after a fresh Luna review flagged a gap in
 session coverage.
 
+### Step 4 — a second reviewer
+
+The developer approved step 4 after step 3 was committed as `fe557e3`.
+**The same operation and consumers worked unchanged.** The [single-result
+CLI](../../hacks/review_json.py) selects either the Codex adapter or an
+[async function](../../hacks/pyproject_reviewer.py) that checks the root
+`pyproject.toml`. Only that selection needs to know how to construct the
+reviewer and where to find its lens names and defaults.
+
+- All 20 local tests passed. The [CLI tests](../../hacks/test_review_json.py)
+  sent results with and without findings from both reviewers through JSON
+  to Markdown and HTML. A syntax error produced an attributed finding.
+  A failed Codex turn, missing file or unsupported request produced a
+  nonzero exit and empty stdout.
+- With Codex and web imports blocked, a fresh process produced identical
+  JSON for implicit and explicit lens selection on a malformed CRLF file.
+  The input stayed unchanged. A separate permission check denied read
+  access and the command failed with a diagnostic. Both offline commands
+  rendered all four saved results. Codex responses used controlled SDK
+  events. No live Codex or browser checks ran.
+
+**Recommendation.** Keep the callable. Substitution works for the result,
+but capabilities differ. A syntax check cannot apply a Codex skill, follow
+free-text guidance or review a diff. Reject unsupported requests explicitly.
+Keep the lens catalogue with each reviewer. The experiment needs no shared
+registry or new JSON fields. Observation and cancellation remain open.
+
+**Delegation.** Luna High drafted the reviewer. Our instruction to skip
+symlinks allowed an empty success for an unperformed check. We clarified
+the failure case and added a regression test. A fresh Luna review identified
+the missing permission check, which we ran in a temporary directory.
+
 ## Next action
 
-Paused at the step 3 checkpoint. Await developer approval before step 4.
-Then try a deterministic reviewer with the same operation and consumers.
-Check whether the caller can keep lens selection independent of Codex.
+Paused at the step 4 checkpoint. Await developer approval before step 5.
+Then test progress and cancellation without exposing Codex turns to callers.

@@ -75,6 +75,7 @@ their own models, prompts and execution paths.
 | --- | --- |
 | Data and generated schema | [review_contract.py](../src/exp_codex_app_server/review_contract.py) defines SDK-independent Pydantic models. |
 | Run one review | [review_operation.py](../src/exp_codex_app_server/review_operation.py) prepares a `ReviewRequest` and calls the supplied `Reviewer`. The core imports neither Codex nor web code. |
+| Deterministic review | [pyproject_reviewer.py](../hacks/pyproject_reviewer.py) checks TOML syntax with the standard library. See [how to run it](../README.md#try-a-review-without-codex). |
 | Bundled lenses and Codex execution | [codex_reviewer.py](../hacks/codex_reviewer.py) owns the lens catalogue, prompt, read-only turn, diagnostics and response validation. [skill_discovery.py](../hacks/skill_discovery.py) checks enabled names and exact paths. See [skill locations](skills.md#runtime-reviewers). |
 | CLI output | [Compare both runners](specs/SPEC.md#review-output) before choosing a parser. |
 | Offline reports | [render_review.py](../hacks/render_review.py) validates one saved result and calls [Markdown](../src/exp_codex_app_server/markdown_report.py) or [HTML](../src/exp_codex_app_server/html_report.py). Both accept an optional [source resolver](../src/exp_codex_app_server/review_source.py). |
@@ -89,8 +90,12 @@ original scope and evidence.
 
 ### Running one review
 
-The [single-result CLI](../hacks/review_json.py) chooses a reviewer and
-passes the target directory, lens names, scope and guidance to `run_review`.
+The [single-result CLI](../hacks/review_json.py) selects a reviewer and its
+available and default lenses. It passes the reviewer, target directory,
+lens names, scope and guidance to `run_review`. Each reviewer checks which
+requests it supports. For example, the TOML reviewer cannot interpret
+free-text guidance.
+
 The reviewer is an async callable that takes one request and returns a
 validated `ReviewResult` or raises. A caller that only needs the result
 can omit all callbacks. The web and session callers still use Codex turn

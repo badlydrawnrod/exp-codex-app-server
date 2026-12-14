@@ -1,6 +1,6 @@
 # exp-codex-app-server
 
-Run read-only Codex reviews from the command line or a local web app.
+Run read-only reviews from the command line or a local web app.
 These Python SDK experiments explore [composable tools](docs/architecture.md#composable-review-tools)
 and the [Repo OS philosophy](docs/philosophy.md). Interfaces may change.
 
@@ -15,16 +15,32 @@ uv run --locked python -m unittest discover -s hacks -v
 ```
 
 The lifecycle tests use a stub review operation and need no Codex credentials.
-Live reviews require a working local Codex setup. For contributor guidance,
+Codex reviews require a working local Codex setup. For contributor guidance,
 start with [AGENTS.md](AGENTS.md).
 
-## Review a repository with bundled skills
+## Review a repository
 
 The CLI and web app call Grug, Skeptic and the other perspectives
 “reviewers”. In the [architecture vocabulary](docs/architecture.md#review-vocabulary),
 these are **review lenses**. One reviewer can apply several lenses.
 
-### Save your first review
+### Try a review without Codex
+
+After setup, check this project's `pyproject.toml` and display the result
+as Markdown. Run both commands from the repository root. Choose a fresh
+filename if you already have a `review.json`.
+
+```bash
+uv run --locked --offline python hacks/review_json.py --engine pyproject . > review.json
+uv run --locked --offline python hacks/render_review.py --format markdown review.json
+```
+
+Expect **Valid TOML** and **No findings**. To try a different project,
+replace `.` with its directory. A syntax error produces a finding. A missing
+file stops the review, so check that the first command succeeded before
+rendering. This check covers TOML syntax only.
+
+### Review a repository with bundled skills
 
 With Codex configured, run this from the project root. Replace
 `/path/to/repository-to-review` with the directory you want Codex to inspect.
@@ -85,19 +101,22 @@ Progress goes to stderr.
 
 ### Reviewer and option reference
 
-The review scripts use the target repository as the Codex working directory
-and load skills bundled with the scripts. Use `--guidance "..."` to supply
-context or priorities.
+For `review_json.py`, `--engine` selects the reviewer. The default is
+`codex`. The [offline reviewer](docs/specs/SPEC.md#substituting-a-reviewer)
+uses `--engine pyproject` with its single `toml-syntax` lens. Add `--help`
+after the engine name to list the available lenses and defaults.
 
-Both [JSON runners](docs/specs/SPEC.md#review-output) support the following options.
+With Codex, both [JSON runners](docs/specs/SPEC.md#review-output) use the
+target repository as the working directory and load bundled skills. Use
+`--guidance "..."` to supply context or priorities.
 
 | Option | Effect |
 | --- | --- |
-| `--reviewer NAME` | Select only the named reviewers. Repeat once per reviewer. |
+| `--reviewer NAME` | Select a lens. Repeat once per lens. |
 | `--scope repository` | Review the whole repository (default). |
 | `--scope current_changes` | Review staged, unstaged and relevant untracked changes. |
 
-The default reviewer names are `grug-review`, `skeptic-review`,
+The default Codex lenses are `grug-review`, `skeptic-review`,
 `aiken-drum-review`, `nasreddin-review` and `sisyphus-review`.
 Use `productionization-review` to identify shared capabilities that could
 benefit from a common interface. Use `emerging-patterns-review` to explore
