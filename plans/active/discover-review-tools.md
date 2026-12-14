@@ -1,7 +1,7 @@
 # Discover the review application incrementally
 
-**Paused after experiment 8.** Wait for explicit developer approval before
-starting experiment 9.
+**Paused after experiment 9.** Wait for developer discussion before closing
+the plan or starting further work.
 
 ## Objective
 
@@ -172,7 +172,7 @@ examples across experiments so we can see where meaning is lost.
   the target stays unchanged. Record what identifiers and context the
   selection needs. Applying proposals and merging findings are out of scope.
 
-- [ ] **9. Can the web app use saved and live reviews alike?** Open a
+- [x] **9. Can the web app use saved and live reviews alike?** Open a
   saved session in [FastAPI and Datastar](../../hacks/interactive_review_fastapi.py)
   without starting Codex. Feed the same data through a controlled live
   review. Compare both views with the offline reports for attribution,
@@ -526,5 +526,56 @@ and integration exposed the need to distinguish empty success from no matches,
 to explain absent source captures and to carry evidence on abstention. Terra
 orchestrated this step, although the plan specifies Astra.
 
-**Next action.** Paused at checkpoint 8. Await explicit approval before
-experiment 9.
+### Step 9 — saved and live web views
+
+The developer requested experiment 9 after experiment 8 was committed as
+`292867d`. Start the experimental [web app](../../hacks/interactive_review_fastapi.py)
+with a saved artefact configured at startup:
+
+```sh
+uv run --locked python hacks/interactive_review_fastapi.py --session review.json
+```
+
+Opening the page loads that artefact without starting a reviewer or creating
+a live task. It displays the saved request and session, including partial
+failures. Severity selection is a GET form. Source captures are bound to
+their original run. No source path from the JSON is opened: the view shows a
+saved excerpt when available and marks the source unavailable or unverified.
+It cannot check whether the current file matches a capture.
+
+The standalone HTML report and the live Datastar patches use shared
+navigation and document rendering. A controlled live result is wrapped as
+one completed session. The live shell owns progress, cancellation and the
+connection; the shared renderer owns finding and run presentation. The live
+operation still returns a single result, so this does not demonstrate a live
+multi-run partial session or save a new artefact. Markdown session rendering
+does not yet accept per-run source resolvers.
+
+**Checks.** All 77 local tests passed, including the existing cancellation,
+disconnect and restart tests and [saved/live tests](../../hacks/test_web_saved_review.py).
+The tests compare controlled live and saved findings, attribution and source
+status with the HTML and Markdown reports; saved tests cover partial failure,
+zero matches and captured excerpts. A test with identical coordinates in two
+runs confirmed each displayed only its own excerpt after both source files
+were removed. In the in-app browser, a saved partial
+session displayed its failure and followed a finding link; filtering to a
+severity with no matches retained the failure. A controlled live review
+showed two findings, filtered to one and then zero, and followed the remaining
+finding link. No live Codex review ran.
+
+**Finding and recommendation.** A shared session view is useful for saved and
+live output, provided that source resolution is scoped to the run and the
+live shell preserves its own controls. In the first browser check, streaming
+replaced the severity controls along with navigation; the corrected patch
+includes the controls, and a regression check inspects that actual patch.
+Keep these changes experimental while deciding how saved sessions, source
+retrieval, live multi-run outcomes and shared Markdown rendering should work.
+
+**Delegation.** Luna High implemented the view and tests and independently
+reviewed the design. Review identified the need for run-specific source
+resolution and a startup-configured saved path. Browser verification exposed
+the live filtering regression. Terra orchestrated, although the plan specifies
+Astra.
+
+**Next action.** Paused at checkpoint 9. Discuss the objective and unresolved
+decisions before closing the plan or starting more work.

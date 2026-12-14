@@ -65,11 +65,12 @@ def _location(location: SourceLocation, resolve: Resolver) -> str:
     )
 
 
-def _finding(index: int, finding: Finding, resolve: Resolver) -> str:
+def _finding(index: int, finding: Finding, resolve: Resolver, interactive: bool = False) -> str:
     reviewers = escape(", ".join(finding.reviewers)) or "Unattributed"
     severity = escape(finding.severity)
     parts = [
-        f'<article id="finding-{index}" tabindex="-1">',
+        f'<article id="finding-{index}" tabindex="-1"'
+        f'{f" data-show=\"$severity == \'all\' || $severity == \'{severity}\'\" data-class:selected=\"$selectedFinding == \'finding-{index}\'\"" if interactive else ""}>',
         f'<small><b class="{severity}">{severity.capitalize()}</b>Finding {index}</small>',
         f"<h2>{escape(finding.title)}</h2>",
         f"<small>{reviewers}</small>",
@@ -90,17 +91,20 @@ def _finding(index: int, finding: Finding, resolve: Resolver) -> str:
     return "\n".join(parts)
 
 
-def render_html(
+def _render_html_parts(
     review: ReviewResult | SessionResult,
     resolve: Resolver = unverified,
     *,
     severity: Severity | None = None,
-) -> str:
-    """Render findings in input order using only the supplied evidence."""
+    interactive: bool = False,
+    run_resolvers: dict[int, Resolver] | None = None,
+) -> tuple[str, str, str]:
+    """Build title, navigation and main content from supplied evidence."""
     title = report_title(review)
     nav = []
     content = []
     index = 0
+    section_resolvers = run_resolvers or {}
     for number, section in enumerate(report_sections(review, severity, resolve), 1):
         if section.heading:
             label = escape(section.heading)
@@ -119,26 +123,91 @@ def render_html(
         )
         for finding in section.findings:
             index += 1
-            nav.append(
-                f'<a href="#finding-{index}"><span>{index:02}</span>{escape(finding.title)}</a>'
+            visibility = (
+                f' data-show="$severity == \'all\' || $severity == \'{escape(finding.severity)}\'"'
+                if interactive else ""
             )
-            content.append(_finding(index, finding, resolve))
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
+            selected = (
+                f' data-class:selected="$selectedFinding == \'finding-{index}\'"'
+                f' data-on:click="$selectedFinding = \'finding-{index}\'"'
+                if interactive else ""
+            )
+            nav.append(
+                f'<a href="#finding-{index}"{visibility}{selected}>'
+                f'<span>{index:02}</span>{escape(finding.title)}</a>'
+            )
+            finding_resolver = section_resolvers.get(number, resolve) if isinstance(review, SessionResult) else resolve
+            content.append(_finding(index, finding, finding_resolver, interactive))
+    if interactive:
+        counts = {
+            severity_name: sum(
+                finding.severity == severity_name
+                for run in review.runs
+                for finding in (run.result.findings if run.status == "completed" else ())
+            ) if isinstance(review, SessionResult) else sum(
+                finding.severity == severity_name for finding in review.findings
+            )
+            for severity_name in ("high", "medium", "low", "info")
+        }
+        total = sum(counts.values())
+        filter_controls = '<div class="filter-controls" aria-label="Filter findings by severity">' + "".join(
+            f'<button type="button" data-on:click="$severity = \'{key}\'; $selectedFinding = \'\'" '
+            f'data-class:filter-active="$severity == \'{key}\'" '
+            f'data-attr:aria-pressed="$severity == \'{key}\'"><span>{label}</span> ({count})</button>'
+            for key, label, count in (
+                ("all", "All", total), ("high", "High", counts["high"]),
+                ("medium", "Medium", counts["medium"]),
+                ("low", "Low", counts["low"]), ("info", "Info", counts["info"]),
+            )
+        ) + "</div>"
+        empty_filter = '<p data-show="$visibleCount == 0">No findings at this severity.</p>'
+        nav_prefix = f'<p>Showing <span data-text="$visibleCount">{total}</span> findings</p>{filter_controls}{empty_filter}'
+    else:
+        nav_prefix = ""
+    navigation = f'<nav id="findings-navigation" aria-label="Findings">{nav_prefix}<strong>Findings shown · {index}</strong>{"".join(nav)}</nav>'
+    main = f'<main id="review-document"><header><h1>{title}</h1></header>{"".join(content)}</main>'
+    return title, navigation, main
+
+
+def render_html(
+    review: ReviewResult | SessionResult,
+    resolve: Resolver = unverified,
+    *,
+    severity: Severity | None = None,
+    interactive: bool = False,
+    run_resolvers: dict[int, Resolver] | None = None,
+) -> str:
+    """Render a standalone report from the same fragments used by the web app."""
+    title, navigation, main = _render_html_parts(
+        review, resolve, severity=severity, interactive=interactive, run_resolvers=run_resolvers
+    )
+    return f'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title}</title>
-<style>{_STYLE}</style>
-</head>
-<body id="overview">
-<div class="layout">
-<nav aria-label="Findings"><strong>Findings shown · {index}</strong>{''.join(nav)}</nav>
-<main>
-<header><h1>{title}</h1></header>
-{''.join(content)}
-</main>
-</div>
-</body>
-</html>
-"""
+<title>{title}</title><style>{_STYLE}</style></head>
+<body id="overview"><div class="layout">{navigation}{main}</div></body></html>'''
+
+
+def render_html_fragments(
+    review: ReviewResult | SessionResult,
+    resolve: Resolver = unverified,
+    *,
+    severity: Severity | None = None,
+    interactive: bool = False,
+    run_resolvers: dict[int, Resolver] | None = None,
+) -> tuple[str, str]:
+    """Return the same navigation and report body used by the standalone page."""
+    _title, navigation, main = _render_html_parts(
+        review, resolve, severity=severity, interactive=interactive, run_resolvers=run_resolvers
+    )
+    # Datastar patches only body fragments, so carry the shared report CSS
+    # along with the first navigation patch. Saved pages use the same styles
+    # from their document head.
+    navigation = navigation.replace(
+        'aria-label="Findings">',
+        f'aria-label="Findings"><style>{_STYLE}</style>',
+        1,
+    )
+    main = main.replace('<main id="review-document">', '<div id="review-document">', 1)
+    main = main.replace("</main>", "</div>", 1)
+    return navigation, main

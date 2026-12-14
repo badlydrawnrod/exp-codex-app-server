@@ -9,6 +9,7 @@ import uuid
 from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
+from typing import get_args
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
@@ -17,8 +18,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.types import Receive, Scope, Send
 
-from exp_codex_app_server.review_contract import ReviewResult
+from exp_codex_app_server.review_contract import ReviewResult, Severity
 from exp_codex_app_server.review_operation import ReviewInterrupted, ReviewScope, run_review
+from exp_codex_app_server.html_report import render_html, render_html_fragments
+from exp_codex_app_server.review_session import CompletedRun, SessionResult
+from exp_codex_app_server.review_source import Resolver
 
 HACKS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = HACKS_DIR.parent
@@ -29,6 +33,8 @@ from use_skills_html_highlighted import (  # noqa: E402
     render_report,
 )
 from codex_reviewer import CodexReviewer  # noqa: E402
+from review_artifact import ReviewArtifact  # noqa: E402
+from review_artifact import resolve_source as resolve_artifact_source  # noqa: E402
 
 
 class ReviewStartRequest(BaseModel):
@@ -103,6 +109,7 @@ class ReviewStream(StreamingResponse):
 def create_app(
     repo_path: Path = REPO_ROOT,
     theme: str = "system",
+    session_path: Path | None = None,
 ) -> FastAPI:
     resolved_repo = repo_path.expanduser().resolve()
     empty_review = ReviewResult(
@@ -118,9 +125,74 @@ def create_app(
     )
     app.state.active_review = None
     app.state.theme = theme
+    app.state.saved_session_path = session_path.expanduser().resolve() if session_path else None
 
-    @app.get("/", response_class=HTMLResponse)
-    def report() -> str:
+    @app.get("/", response_class=HTMLResponse, response_model=None)
+    def report(session: str | None = None, severity: str | None = None) -> HTMLResponse | str:
+        configured_path: Path | None = app.state.saved_session_path
+        if session is not None:
+            try:
+                requested_path = Path(session).expanduser().resolve()
+            except (OSError, RuntimeError, ValueError) as error:
+                raise HTTPException(status_code=422, detail="Invalid saved session path") from error
+            if configured_path is None or requested_path != configured_path:
+                raise HTTPException(status_code=422, detail="Pass --session when starting the server to select a saved artifact")
+            configured_path = requested_path
+        if configured_path is not None:
+            try:
+                saved_path = configured_path.resolve(strict=True)
+                if not saved_path.is_file():
+                    raise ValueError("Expected a saved session JSON file")
+                saved_data = saved_path.read_bytes()
+                artifact: ReviewArtifact | None = None
+                try:
+                    artifact = ReviewArtifact.from_json(saved_data)
+                    saved = artifact.intent.session
+                except ValidationError:
+                    # Preserve compatibility with the earlier session JSON.
+                    saved = SessionResult.model_validate_json(saved_data)
+            except (OSError, RuntimeError, ValueError, ValidationError) as error:
+                raise HTTPException(status_code=422, detail=f"Could not load saved session: {error}") from error
+            # Offline renderer deliberately uses the unverified resolver. A saved
+            # session cannot borrow source bytes from the server's current checkout.
+            if severity not in (None, "all", *get_args(Severity)):
+                raise HTTPException(status_code=422, detail=f"Unknown severity: {severity}")
+            selected_severity = None if severity in (None, "all") else severity
+            run_resolvers: dict[int, Resolver] = {}
+            if artifact is not None:
+                for run_number in range(1, len(saved.runs) + 1):
+                    run_resolvers[run_number] = lambda location, n=run_number: resolve_artifact_source(
+                        artifact, run_index=n, location=location, trusted_path=None
+                    )
+            page = render_html(saved, severity=selected_severity, run_resolvers=run_resolvers)
+            # Keep filtering as a plain GET form so saved views remain linkable
+            # and require no live review task or browser-side data store.
+            options = "".join(
+                f'<option value="{value}"{" selected" if severity == value else ""}>{value.title()}</option>'
+                for value in ("all", *get_args(Severity))
+            )
+            filter_form = (
+                '<form method="get" aria-label="Severity filter">'
+                + (f'<input type="hidden" name="session" value="{escape(session, quote=True)}">' if session else "")
+                + f'<label>Severity <select name="severity">{options}</select></label> '
+                + '<button type="submit">Filter</button></form>'
+            )
+            if artifact is not None:
+                request_info = artifact.intent.request
+                capture_note = (f"{len(artifact.sources.captures)} saved source capture(s) are checked by session and run; "
+                                "only saved excerpts are shown. Pinned bytes are unavailable in this view." if artifact.sources.captures
+                                else "No source captures are saved; source locations remain unverified.")
+                intent = (
+                    '<section aria-label="Saved review intent"><h2>Review request</h2>'
+                    f'<p><strong>Target:</strong> {escape(request_info.target)}</p>'
+                    f'<p><strong>Scope:</strong> {escape(request_info.scope)}</p>'
+                    f'<p><strong>Reviewer:</strong> {escape(artifact.intent.reviewer)}</p>'
+                    f'<p><strong>Lenses:</strong> {escape(", ".join(request_info.lenses))}</p>'
+                    f'<p><strong>Guidance:</strong> {escape(request_info.guidance or "None supplied")}</p>'
+                    f'<p class="source-status">{escape(capture_note)}</p></section>'
+                )
+                page = page.replace('<main id="review-document">', f'<main id="review-document">{intent}', 1)
+            return HTMLResponse(page.replace('<main id="review-document">', f'<main id="review-document">{filter_form}', 1))
         return render_report(empty_review, resolved_repo, theme, interactive=True)
 
     @app.post("/reviews")
@@ -288,9 +360,8 @@ async def review_events(
                                 )
             elif kind == "complete":
                 review = payload
-                navigation, report_document = render_report_parts(
-                    review, target_repo, app.state.theme
-                )
+                saved_view = completed_session(session.reviewers, review)
+                navigation, report_document = render_session_parts(saved_view)
                 counts = severity_counts(review)
                 yield patch_signals(
                     status="complete",
@@ -493,6 +564,23 @@ def severity_counts(review: ReviewResult) -> dict[str, int]:
     }
 
 
+def completed_session(reviewers: list[str], review: ReviewResult) -> SessionResult:
+    """Give live output the same session shape and rendering rules as saved data."""
+    return SessionResult(
+        mode="together",
+        status="completed",
+        runs=[CompletedRun(reviewers=reviewers, status="completed", result=review, error=None)],
+    )
+
+
+def render_session_parts(session: SessionResult) -> tuple[str, str]:
+    """Extract navigable session report fragments from the shared offline renderer."""
+    navigation, document = render_html_fragments(session, interactive=True)
+    document = document.replace('<div id="review-document">', '<div id="review-document"><span id="overview"></span>', 1)
+    document = document.replace('<div id="review-document">', '<div id="review-document" aria-live="polite">', 1)
+    return navigation.replace('<nav id="findings-navigation"', '<div id="findings-navigation"', 1).replace("</nav>", "</div>", 1), document
+
+
 def render_report_parts(
     review: ReviewResult, repo_path: Path, theme: str
 ) -> tuple[str, str]:
@@ -544,6 +632,11 @@ def main() -> None:
         help="Report color theme (default: follow the system preference)",
     )
     parser.add_argument(
+        "--session",
+        type=Path,
+        help="Saved ReviewArtifact or SessionResult JSON to view instead of starting at the idle page",
+    )
+    parser.add_argument(
         "--host",
         default="127.0.0.1",
         help="Bind address (default: loopback only)",
@@ -556,7 +649,7 @@ def main() -> None:
         parser.error(f"repository path is not a directory: {repo_path}")
 
     uvicorn.run(
-        create_app(repo_path, args.theme),
+        create_app(repo_path, args.theme, args.session),
         host=args.host,
         port=args.port,
     )
