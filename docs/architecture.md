@@ -22,7 +22,7 @@ The names are provisional. Only some have corresponding Python types today.
 | Review event | A notification about the work in progress. Tool commands and output deltas are implementation diagnostics. |
 | Observer | Receives live events, for example to display progress. |
 | Renderer | Presents a result as a report or view. |
-| Transformer | Takes review results and produces another review result, for example by filtering findings. |
+| Transformer | Derives data from review results. A filter can select findings while retaining the original run and its outcome. |
 
 **Two lenses can share a run.** In the [thread experiment](../hacks/review_threads_json.py),
 Grug and Skeptic share one Codex thread in `together` mode. In `separate`
@@ -77,8 +77,9 @@ their own models, prompts and execution paths.
 | Run one review | [review_operation.py](../src/exp_codex_app_server/review_operation.py) prepares a `ReviewRequest` and calls the supplied `Reviewer`. The core imports neither Codex nor web code. |
 | Deterministic review | [pyproject_reviewer.py](../hacks/pyproject_reviewer.py) checks TOML syntax with the standard library. See [how to run it](../README.md#try-a-review-without-codex). |
 | Bundled lenses and Codex execution | [codex_reviewer.py](../hacks/codex_reviewer.py) owns the lens catalogue, prompt, read-only turn, diagnostics and response validation. [skill_discovery.py](../hacks/skill_discovery.py) checks enabled names and exact paths. See [skill locations](skills.md#runtime-reviewers). |
+| Session outcomes | [review_session.py](../src/exp_codex_app_server/review_session.py) validates the session and individual run outcomes. |
 | CLI output | [Compare both runners](specs/SPEC.md#review-output) before choosing a parser. |
-| Offline reports | [render_review.py](../hacks/render_review.py) validates one saved result and calls [Markdown](../src/exp_codex_app_server/markdown_report.py) or [HTML](../src/exp_codex_app_server/html_report.py). Both accept an optional [source resolver](../src/exp_codex_app_server/review_source.py). |
+| Offline reports | [render_review.py](../hacks/render_review.py) validates one result or session. [report_view.py](../src/exp_codex_app_server/report_view.py) selects findings for [Markdown](../src/exp_codex_app_server/markdown_report.py) or [HTML](../src/exp_codex_app_server/html_report.py). For a single result both accept a [source resolver](../src/exp_codex_app_server/review_source.py). |
 | HTML for live reviews | [use_skills_html_highlighted.py](../hacks/use_skills_html_highlighted.py) renders reports and also has a separate runner. Excerpts read the current checkout, which may differ from the reviewed revision. |
 | Web sessions and cancellation | [interactive_review_fastapi.py](../hacks/interactive_review_fastapi.py) owns the task, queue, cleanup and Datastar patches. See [lifecycle tests](../hacks/test_interactive_review_fastapi.py). |
 
@@ -106,6 +107,20 @@ The caller owns the asyncio task. The reviewer owns cleanup. Only the
 Codex adapter knows when it has a turn to interrupt. The task's outcome
 supplies success, failure or cancellation, even if the reviewer never
 started. See [observation and cancellation](specs/SPEC.md#observing-and-cancelling-a-review).
+
+### Keeping coverage when filtering
+
+A `ReviewResult` records what a successful run reported. A `SessionResult`
+also records which lenses were requested together and which runs failed.
+A completed run says the reviewer returned a valid result. It cannot prove
+that every requested lens contributed. Keep the requested lens IDs and
+the reviewer’s actual attribution visible separately.
+
+The [offline reports](specs/SPEC.md#saved-reports) select findings within
+each run. They keep failures visible and label summaries of the full run.
+Two runs may describe the same problem with different evidence or locations.
+Keep both observations until we know how to establish equivalence. A source
+capture for one run cannot verify another run's locations.
 
 ### Identifying the reviewed source
 

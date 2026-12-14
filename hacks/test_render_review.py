@@ -55,6 +55,21 @@ class SavedReportTests(unittest.TestCase):
             self.assertEqual(result.stdout, "")
             self.assertIn("ReviewResult", result.stderr)
 
+    def test_exact_severity_filter_preserves_order_and_the_original_review(self):
+        original = TWO_LENS_REVIEW["findings"][0]
+        findings = [
+            original,
+            {**original, "severity": "high", "title": "Higher severity"},
+            {**original, "title": "Second scan"},
+        ]
+        review = ReviewResult.model_validate({**TWO_LENS_REVIEW, "findings": findings})
+        for render in (render_html, render_markdown):
+            report = render(review, severity="medium")
+            self.assertIn("Showing 2 of 3", report)
+            self.assertLess(report.index("Repeated full scan"), report.index("Second scan"))
+            self.assertNotIn("Higher severity", report)
+            self.assertIn("Higher severity", render(review))
+
     def test_empty_review(self):
         review = ReviewResult.model_validate(EMPTY_REVIEW)
         for render in (render_markdown, render_html):

@@ -2,7 +2,9 @@
 
 from html import escape
 
-from .review_contract import Finding, ReviewResult, SourceLocation
+from .report_view import report_sections, report_title
+from .review_contract import Finding, ReviewResult, Severity, SourceLocation
+from .review_session import SessionResult
 from .review_source import Resolver, location_label, unverified
 
 
@@ -25,7 +27,9 @@ h2 {font-size:1.8rem;margin:.7rem 0}
 h3,nav strong {font-size:.79rem;letter-spacing:.09em;text-transform:uppercase;color:#536867}
 h3 {margin:1.4rem 0 .25rem}
 p {margin:.25rem 0;white-space:pre-wrap}
-header>p {font-size:1.18rem;margin:1rem 0 1.5rem}
+header {margin-bottom:1.5rem}
+header+p {font-size:1.18rem;margin-bottom:1.5rem}
+h2[id] {margin-top:2rem;scroll-margin-top:1rem}
 article {background:white;border:1px solid #d5ded9;border-radius:12px;
          padding:clamp(1rem,3vw,2rem);margin:2rem 0;scroll-margin-top:1rem}
 article:target {outline:2px solid #12675e}
@@ -86,34 +90,53 @@ def _finding(index: int, finding: Finding, resolve: Resolver) -> str:
     return "\n".join(parts)
 
 
-def render_html(review: ReviewResult, resolve: Resolver = unverified) -> str:
+def render_html(
+    review: ReviewResult | SessionResult,
+    resolve: Resolver = unverified,
+    *,
+    severity: Severity | None = None,
+) -> str:
     """Render findings in input order using only the supplied evidence."""
+    title = report_title(review)
     nav = []
-    articles = []
-    for index, finding in enumerate(review.findings, 1):
-        nav.append(
-            f'<a href="#finding-{index}"><span>{index:02}</span>{escape(finding.title)}</a>'
+    content = []
+    index = 0
+    for number, section in enumerate(report_sections(review, severity, resolve), 1):
+        if section.heading:
+            label = escape(section.heading)
+            nav.append(f'<a href="#run-{number}">{label}</a>')
+            content.append(f'<h2 id="run-{number}">{label}</h2>')
+        if section.note:
+            content.append(f"<p><strong>{escape(section.note)}</strong></p>")
+        if section.review is None:
+            continue
+        if severity is not None:
+            content.append("<h3>Original summaries (unfiltered)</h3>")
+        content.append(f"<p>{escape(section.review.summary)}</p>")
+        content.extend(
+            f"<p><strong>{escape(item.reviewer)}</strong> · {escape(item.summary)}</p>"
+            for item in section.review.reviewer_summaries
         )
-        articles.append(_finding(index, finding, resolve))
-    summaries = "".join(
-        f"<p><strong>{escape(item.reviewer)}</strong> · {escape(item.summary)}</p>"
-        for item in review.reviewer_summaries
-    )
+        for finding in section.findings:
+            index += 1
+            nav.append(
+                f'<a href="#finding-{index}"><span>{index:02}</span>{escape(finding.title)}</a>'
+            )
+            content.append(_finding(index, finding, resolve))
     return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Review report</title>
+<title>{title}</title>
 <style>{_STYLE}</style>
 </head>
 <body id="overview">
 <div class="layout">
-<nav aria-label="Findings"><strong>Findings · {len(nav)}</strong>{''.join(nav)}</nav>
+<nav aria-label="Findings"><strong>Findings shown · {index}</strong>{''.join(nav)}</nav>
 <main>
-<header><h1>Review report</h1><p>{escape(review.summary)}</p>
-{summaries}</header>
-{''.join(articles) or '<p>No findings.</p>'}
+<header><h1>{title}</h1></header>
+{''.join(content)}
 </main>
 </div>
 </body>

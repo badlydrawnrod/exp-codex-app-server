@@ -122,7 +122,7 @@ a change when the evidence supports it.
   only the adapter interrupts Codex. Identify which events consumers need
   and which traces can stay provider-specific.
 
-- [ ] **6. Can we compose without losing meaning?** Use Grug and Skeptic
+- [x] **6. Can we compose without losing meaning?** Use Grug and Skeptic
   together and separately in the [session runner](../../hacks/review_threads_json.py).
   Compare one shared run with two independent runs. Force one independent
   run to fail. Filter successful findings by severity and present them
@@ -321,7 +321,52 @@ the call shape and expanded the checks beyond generator closure after
 reproducing the disconnect gaps. A fresh Luna review prompted an explicit
 check and documentation of observer failure.
 
-## Next action
+### Step 6 — composition and coverage
 
-Paused at the step 5 checkpoint. Await developer approval before step 6.
-Then compare shared and independent runs and check what survives filtering.
+The developer approved step 6 after step 5 was committed as `73526e0`.
+**One successful result cannot tell us which other runs failed.** We
+replayed the same Grug result and forced Skeptic to fail. The session
+changed from completed to partial and the command exited 1. Grug’s bare
+JSON and both reports of that result were identical in the two cases.
+
+- **Live comparison.** At `73526e0`, we ran the [thread commands](../../README.md#compare-shared-and-independent-reviewer-threads)
+  with Grug and Skeptic on a temporary two-file repository. Its README
+  required an empty list for empty input. The function accessed the first
+  item unconditionally and checked each new item against a growing list.
+  Both modes found the empty-input defect (medium) and quadratic checks
+  (low). The shared run cited lines 1–7 for the latter and the independent
+  Grug run cited line 6 with a different title. One example cannot establish
+  general agreement or a reliable rule for recognising duplicates.
+- **Local changes.** The [session model](../../src/exp_codex_app_server/review_session.py)
+  validated both live outputs. The [runner tests](../../hacks/test_review_threads_json.py)
+  checked the updated producer with controlled responses. All 39 local tests
+  passed. The single-result schema was unchanged. The built wheel rendered
+  the complete and partial sessions with SDK and web imports blocked.
+- **Consumer checks.** The [report tests](../../hacks/test_session_reports.py)
+  covered duplicate findings, empty success, no matches, partial and total
+  failure, and inconsistent input. Filtering the partial case to medium
+  showed zero of Grug’s one finding alongside Skeptic’s failure. Both reports
+  retained the original summaries. In Firefox, links to run 2 and finding 2
+  reached visible targets at 1280×800 and 390×844 without external requests.
+
+**Recommendation.** Keep the session intact. Select findings within each
+successful run and carry the original counts, errors and attribution into
+the presentation. No merge contract is justified yet. A valid result does
+not establish whether each requested lens contributed.
+
+**Delegation.** Luna High drafted the runner tests. We refined the fixture
+so independent responses only claimed their own lens. Terra Medium checked
+offline navigation. A fresh Luna review confirmed the remaining limitation
+on source evidence. No change to agent guidance was needed.
+
+## Objective check and next action
+
+All six experiments have evidence. Saved results and sessions support
+offline inspection, filtering and presentation. The two reviewers share
+an operation. The [source identity objective](../../docs/architecture.md#identifying-the-reviewed-source)
+remains open. Saved coordinates cannot identify the revision examined.
+Session reports mark locations unverified and reject reusing one run’s
+source resolver across runs.
+
+Paused at checkpoint 6. Decide with the developer whether to investigate
+source identity next or explicitly defer it before closing the plan.

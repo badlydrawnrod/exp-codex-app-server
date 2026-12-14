@@ -2,22 +2,27 @@
 
 import argparse
 import asyncio
-import json
 import logging
 import sys
 from pathlib import Path
-from typing import Literal
 
 from codex_reviewer import DEFAULT_LENSES, LENSES, CodexReviewer
 from exp_codex_app_server.review_operation import ReviewScope, run_review
+from exp_codex_app_server.review_session import (
+    CompletedRun,
+    ExecutionMode,
+    FailedRun,
+    Run,
+    SessionResult,
+    session_status,
+)
 
 logger = logging.getLogger("review_threads_json")
-ExecutionMode = Literal["together", "separate"]
 
 
 async def perform_run(
     repo: Path, reviewers: list[str], scope: ReviewScope, guidance: str
-) -> dict:
+) -> Run:
     """Execute one thread and retain its result or failure for the client."""
     label = ", ".join(LENSES[name] for name in reviewers)
 
@@ -33,28 +38,25 @@ async def perform_run(
             guidance=guidance,
             on_activity=on_activity,
         )
-        return {"reviewers": reviewers, "status": "completed", "result": result.model_dump(mode="json"), "error": None}
+        return CompletedRun(
+            reviewers=reviewers, status="completed", result=result, error=None
+        )
     except Exception as error:
         logger.exception("%s failed", label)
-        return {"reviewers": reviewers, "status": "failed", "result": None, "error": str(error)}
+        return FailedRun(
+            reviewers=reviewers, status="failed", result=None, error=str(error)
+        )
 
 
 async def perform_session(
     repo: Path, reviewers: list[str], scope: ReviewScope,
     guidance: str, mode: ExecutionMode,
-) -> dict:
+) -> SessionResult:
     groups = [reviewers] if mode == "together" else [[name] for name in reviewers]
     runs = await asyncio.gather(
         *(perform_run(repo, group, scope, guidance) for group in groups)
     )
-    successful = [run["result"] for run in runs if run["result"] is not None]
-    return {
-        "mode": mode,
-        "status": "completed" if len(successful) == len(runs) else (
-            "partial" if successful else "failed"
-        ),
-        "runs": runs,
-    }
+    return SessionResult(mode=mode, status=session_status(runs), runs=runs)
 
 
 def main() -> int:
@@ -73,8 +75,8 @@ def main() -> int:
         parser.error(f"repository path is not a directory: {repo}")
     reviewers = list(dict.fromkeys(args.reviewer or DEFAULT_LENSES))
     session = asyncio.run(perform_session(repo, reviewers, args.scope, args.guidance, args.mode))
-    print(json.dumps(session, indent=2, ensure_ascii=False))
-    return 0 if session["status"] == "completed" else 1
+    print(session.model_dump_json(indent=2))
+    return 0 if session.status == "completed" else 1
 
 
 if __name__ == "__main__":

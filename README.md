@@ -59,8 +59,10 @@ version. The tool does not lock the working tree or detect concurrent edits.
 
 ### Render a saved review offline
 
-Use the single result from `review_json.py`. With dependencies installed,
-neither command needs Codex, the reviewed repository or a running server.
+Use the single result from `review_json.py`. For a session,
+[add `--session`](#filter-a-saved-session-by-severity). Once dependencies
+are installed, neither command needs Codex, the reviewed repository or a
+running server.
 Choose fresh output filenames to avoid overwriting existing reports.
 
 ```bash
@@ -90,7 +92,7 @@ Run two reviewers independently and save the session, including any failures.
 ```bash
 uv run --locked python hacks/review_threads_json.py \
   /path/to/repository-to-review --mode separate \
-  --reviewer grug-review --reviewer emerging-patterns-review > session.json
+  --reviewer grug-review --reviewer skeptic-review > session.json
 ```
 
 Use `--mode together` (the default) for one shared thread. Separate mode runs
@@ -98,6 +100,21 @@ one thread per reviewer concurrently with the same scope and guidance. The JSON
 contains each run's status and result. Failures are included
 in the output and produce a nonzero exit status, including for partial success.
 Progress goes to stderr.
+
+### Filter a saved session by severity
+
+Use the `session.json` from the [thread comparison](#compare-shared-and-independent-reviewer-threads).
+Even if one run failed, you can still inspect the others offline.
+
+```bash
+uv run --locked --offline python hacks/render_review.py --session --format markdown session.json
+uv run --locked --offline python hacks/render_review.py --session --format html --severity medium session.json > medium.html
+```
+
+Check the session status first. In `medium.html`, each successful run shows
+how many findings matched. Its summaries still describe the full run.
+A failed run shows its error. Use `--severity` with either input shape to
+select exactly `info`, `low`, `medium` or `high`. Omit it to see all findings.
 
 ### Reviewer and option reference
 

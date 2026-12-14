@@ -16,9 +16,12 @@ class SourceLocation(ReviewModel):
     end_line: int | None
 
 
+Severity = Literal["info", "low", "medium", "high"]
+
+
 class Finding(ReviewModel):
     title: str
-    severity: Literal["info", "low", "medium", "high"]
+    severity: Severity
     description: str
     recommendation: str
     reviewers: list[str]

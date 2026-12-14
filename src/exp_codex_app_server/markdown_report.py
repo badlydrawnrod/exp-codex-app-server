@@ -3,7 +3,9 @@
 import re
 from html import escape
 
-from .review_contract import Finding, ReviewResult, SourceLocation
+from .report_view import report_sections, report_title
+from .review_contract import Finding, ReviewResult, Severity, SourceLocation
+from .review_session import SessionResult
 from .review_source import Resolver, location_label, unverified
 
 
@@ -32,10 +34,10 @@ def _location(location: SourceLocation, resolve: Resolver) -> str:
     return text
 
 
-def _finding(index: int, finding: Finding, resolve: Resolver) -> str:
+def _finding(index: int, finding: Finding, resolve: Resolver, level: str) -> str:
     reviewers = _prose(", ".join(finding.reviewers)) or "Unattributed"
     parts = [
-        f"## Finding {index} · {_prose(finding.title)}",
+        f"{level} Finding {index} · {_prose(finding.title)}",
         f"**{finding.severity.capitalize()}** · {reviewers}",
         _prose(finding.description),
     ]
@@ -48,22 +50,35 @@ def _finding(index: int, finding: Finding, resolve: Resolver) -> str:
         if value is not None:
             parts.append(f"**{label}**\n\n{_prose(value)}")
     if finding.locations:
-        parts.append("### Locations")
+        parts.append(f"{level}# Locations")
         parts.extend(_location(location, resolve) for location in finding.locations)
     return "\n\n".join(parts)
 
 
-def render_markdown(review: ReviewResult, resolve: Resolver = unverified) -> str:
+def render_markdown(
+    review: ReviewResult | SessionResult,
+    resolve: Resolver = unverified,
+    *,
+    severity: Severity | None = None,
+) -> str:
     """Render findings in input order using only the supplied evidence."""
-    sections = ["# Review report", _prose(review.summary)]
-    sections.extend(
-        f"**{_prose(item.reviewer)}** · {_prose(item.summary)}"
-        for item in review.reviewer_summaries
-    )
-    if not review.findings:
-        sections.append("No findings.")
-    sections.extend(
-        _finding(index, finding, resolve)
-        for index, finding in enumerate(review.findings, 1)
-    )
-    return "\n\n".join(sections) + "\n"
+    parts = [f"# {report_title(review)}"]
+    index = 0
+    for section in report_sections(review, severity, resolve):
+        if section.heading:
+            parts.append(f"## {_prose(section.heading)}")
+        if section.note:
+            parts.append(_prose(section.note))
+        if section.review is None:
+            continue
+        if severity is not None:
+            parts.append("**Original summaries (unfiltered)**")
+        parts.append(_prose(section.review.summary))
+        parts.extend(
+            f"**{_prose(item.reviewer)}** · {_prose(item.summary)}"
+            for item in section.review.reviewer_summaries
+        )
+        for finding in section.findings:
+            index += 1
+            parts.append(_finding(index, finding, resolve, "###" if section.heading else "##"))
+    return "\n\n".join(parts) + "\n"

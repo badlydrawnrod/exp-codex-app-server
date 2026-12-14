@@ -59,10 +59,23 @@ starts. See the [operation tests](../../hacks/test_review_operation.py).
 ## Saved reports
 
 **Current experiment.** The [report command](../../README.md#render-a-saved-review-offline)
-reads one `ReviewResult` from a file or stdin. It writes Markdown or standalone
-HTML to stdout in finding order. Malformed input or a session produces an
-error on stderr, a nonzero exit and no report. The command never opens
-source paths from the review. It marks bare locations unverified.
+reads one `ReviewResult` from a file or stdin by default. Use `--session`
+for the session from `review_threads_json.py`. It writes Markdown or standalone
+HTML to stdout in input order. Malformed data, the wrong input shape or
+inconsistent run and session outcomes produce an error on stderr, a nonzero
+exit and no report. The command never opens source paths from the review.
+It marks bare locations unverified.
+
+Session reports show the execution mode, overall status and requested
+lenses for each run. Each run retains its own result or failure. Rendering
+a valid partial or failed session succeeds. That exit code describes report
+generation. Check the session status for review coverage.
+
+With either input, `--severity` selects an exact severity. Only findings
+are filtered. The report labels the original summaries and shows how many
+findings matched out of the original count. A successful run with no
+findings, a filter with no matches and a failed run are distinct. Filtering
+leaves the saved data, attribution and run boundaries intact.
 
 The [Python experiment](../../hacks/test_report_sources.py) supplies trusted
 source files separately. Each capture records a whole-file digest and,
