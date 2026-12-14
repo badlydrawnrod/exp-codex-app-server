@@ -27,7 +27,7 @@ The names are provisional. Only some have corresponding Python types today.
 **Two lenses can share a run.** In the [thread experiment](../hacks/review_threads_json.py),
 Grug and Skeptic share one Codex thread in `together` mode. In `separate`
 mode each gets its own thread and can fail independently. Today's
-`--reviewer`, `ReviewerName`, `reviewers` and `reviewer_summaries` refer to
+`--reviewer`, `reviewers` and `reviewer_summaries` refer to
 lenses. Keep that mapping in mind when reading existing code and saved JSON.
 
 ## Agreed boundaries
@@ -74,7 +74,8 @@ their own models, prompts and execution paths.
 | To change | Start here |
 | --- | --- |
 | Data and generated schema | [review_contract.py](../src/exp_codex_app_server/review_contract.py) defines SDK-independent Pydantic models. |
-| Lens names, defaults and execution | [review_operation.py](../hacks/review_operation.py) runs a read-only turn and validates its final response. [skill_discovery.py](../hacks/skill_discovery.py) checks enabled names and exact paths. See [skill locations](skills.md#runtime-reviewers). |
+| Run one review | [review_operation.py](../src/exp_codex_app_server/review_operation.py) prepares a `ReviewRequest` and calls the supplied `Reviewer`. The core imports neither Codex nor web code. |
+| Bundled lenses and Codex execution | [codex_reviewer.py](../hacks/codex_reviewer.py) owns the lens catalogue, prompt, read-only turn, diagnostics and response validation. [skill_discovery.py](../hacks/skill_discovery.py) checks enabled names and exact paths. See [skill locations](skills.md#runtime-reviewers). |
 | CLI output | [Compare both runners](specs/SPEC.md#review-output) before choosing a parser. |
 | Offline reports | [render_review.py](../hacks/render_review.py) validates one saved result and calls [Markdown](../src/exp_codex_app_server/markdown_report.py) or [HTML](../src/exp_codex_app_server/html_report.py). Both accept an optional [source resolver](../src/exp_codex_app_server/review_source.py). |
 | HTML for live reviews | [use_skills_html_highlighted.py](../hacks/use_skills_html_highlighted.py) renders reports and also has a separate runner. Excerpts read the current checkout, which may differ from the reviewed revision. |
@@ -85,3 +86,26 @@ extracts fragments using HTML markers. A client can disconnect before the
 first activity event, so cleanup must cover initial patches too. The
 [completed experiment](../FASTAPI_DATASTAR_EXPERIMENT_PLAN.md) records the
 original scope and evidence.
+
+### Running one review
+
+The [single-result CLI](../hacks/review_json.py) chooses a reviewer and
+passes the target directory, lens names, scope and guidance to `run_review`.
+The reviewer is an async callable that takes one request and returns a
+validated `ReviewResult` or raises. A caller that only needs the result
+can omit all callbacks. The web and session callers still use Codex turn
+handles for cancellation. The Python interface is experimental.
+
+### Identifying the reviewed source
+
+**Single-user assumption.** The user accepts the consequences of changing
+files during a review. For a finding known to refer to the working file,
+we could capture its fingerprint and lines when the finding becomes
+available, before returning the result. That relies on the file staying
+unchanged during the run. It cannot establish what Codex read.
+
+Even in an untouched checkout, the Git index and working file can differ.
+A pinned reference identifies the source only when the review used that
+snapshot. The current request supplies a directory and scope, and the
+result supplies coordinates. Neither binds a finding to a particular
+version. See [how saved reports handle this](specs/SPEC.md#saved-reports).

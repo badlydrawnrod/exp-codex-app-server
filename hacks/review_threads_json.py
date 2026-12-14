@@ -8,17 +8,18 @@ import sys
 from pathlib import Path
 from typing import Literal
 
-from review_operation import DEFAULT_REVIEWERS, REVIEWERS, ReviewerName, ReviewScope, run_review
+from codex_reviewer import DEFAULT_LENSES, LENSES, CodexReviewer
+from exp_codex_app_server.review_operation import ReviewScope, run_review
 
 logger = logging.getLogger("review_threads_json")
 ExecutionMode = Literal["together", "separate"]
 
 
 async def perform_run(
-    repo: Path, reviewers: list[ReviewerName], scope: ReviewScope, guidance: str
+    repo: Path, reviewers: list[str], scope: ReviewScope, guidance: str
 ) -> dict:
     """Execute one thread and retain its result or failure for the client."""
-    label = ", ".join(REVIEWERS[name] for name in reviewers)
+    label = ", ".join(LENSES[name] for name in reviewers)
     turn = None
 
     async def on_activity(message: str) -> None:
@@ -28,11 +29,14 @@ async def perform_run(
         nonlocal turn
         turn = value
 
-    async def on_trace(_event: dict[str, object]) -> None:
-        pass
-
     try:
-        result = await run_review(repo, reviewers, scope, on_activity, on_turn, on_trace, guidance)
+        result = await run_review(
+            CodexReviewer(on_activity=on_activity, on_turn=on_turn),
+            repo_path=repo,
+            lenses=reviewers,
+            scope=scope,
+            guidance=guidance,
+        )
         return {"reviewers": reviewers, "status": "completed", "result": result.model_dump(mode="json"), "error": None}
     except asyncio.CancelledError:
         if turn is not None:
@@ -47,7 +51,7 @@ async def perform_run(
 
 
 async def perform_session(
-    repo: Path, reviewers: list[ReviewerName], scope: ReviewScope,
+    repo: Path, reviewers: list[str], scope: ReviewScope,
     guidance: str, mode: ExecutionMode,
 ) -> dict:
     groups = [reviewers] if mode == "together" else [[name] for name in reviewers]
@@ -69,7 +73,7 @@ def main() -> int:
     parser.add_argument("repo", type=Path, help="Repository or directory to review")
     parser.add_argument("--mode", choices=("together", "separate"), default="together",
                         help="One shared thread or one thread per reviewer (default: together)")
-    parser.add_argument("--reviewer", action="append", choices=tuple(REVIEWERS),
+    parser.add_argument("--reviewer", action="append", choices=tuple(LENSES),
                         help="Select a reviewer; repeat to select several (default: core reviewers)")
     parser.add_argument("--scope", choices=("repository", "current_changes"), default="repository")
     parser.add_argument("--guidance", default="", help="Additional context or priorities")
@@ -78,7 +82,7 @@ def main() -> int:
     repo = args.repo.expanduser().resolve()
     if not repo.is_dir():
         parser.error(f"repository path is not a directory: {repo}")
-    reviewers = list(dict.fromkeys(args.reviewer or DEFAULT_REVIEWERS))
+    reviewers = list(dict.fromkeys(args.reviewer or DEFAULT_LENSES))
     session = asyncio.run(perform_session(repo, reviewers, args.scope, args.guidance, args.mode))
     print(json.dumps(session, indent=2, ensure_ascii=False))
     return 0 if session["status"] == "completed" else 1

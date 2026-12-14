@@ -92,14 +92,21 @@ a change when the evidence supports it.
   show the status and only display evidence captured at review time. Decide
   what needs to travel with the result before designing a versioned format.
 
-- [ ] **3. What must a caller know to run a review?** Trace one request from
+- [x] **3. What must a caller know to run a review?** Trace one request from
   [the JSON CLI](../../hacks/review_json.py) through
-  [the operation](../../hacks/review_operation.py). Separate the core's
+  [the operation](../../src/exp_codex_app_server/review_operation.py). Separate the core's
   request and reviewer contract from Codex skill discovery, prompting and
   turn handling. Exercise a successful response and an invalid one with
   controlled inputs. Check that only validated results reach stdout and
   that failure remains distinguishable from zero findings. Record any
   provider details the caller still needs.
+
+  **When can we reliably identify the source actually examined?** Change
+  a working file during a controlled review. Compare the bytes read with
+  the file at the start and end of the run. Try restoring the original
+  before completion. Contrast this with reading a pinned snapshot. Record
+  what the operation can verify, what only the reviewer knows and when a
+  location must remain unverified. Leave the storage format open.
 
 - [ ] **4. Can a second reviewer replace Codex?** Supply a deterministic
   reviewer for the same operation. Run the same caller and renderers with
@@ -203,8 +210,48 @@ offline navigation. A fresh Luna review prompted a parser check. Blockquotes
 were already escaped, but numbered lists showed a stray backslash. Fixed
 the escaping and added a regression check.
 
+### Step 3 — reviewer boundary
+
+The developer approved step 3 after step 2 was committed as `70e6bf9`.
+**A caller can run a review without handling a turn or observing events.**
+The CLI chooses the bundled lenses and [Codex reviewer](../../hacks/codex_reviewer.py).
+The core checks the directory, scope and lens selection, then sends one
+request. The adapter discovers skills, prompts Codex and validates its
+response. The CLI still knows the adapter and its lens catalogue. Session
+and web cancellation still need a turn handle.
+
+- All 18 local tests passed with the step 3 changes. [Controlled SDK
+  notifications](../../hacks/test_review_json.py) produced a two-lens result
+  and an empty success. Malformed, incomplete, missing and commentary-only
+  responses, failed or interrupted turns and a truncated stream all produced
+  a nonzero exit and empty stdout. Previously the last message could count
+  as a result without evidence of successful completion.
+- A separate stub check exercised the session command on success and
+  failure, web completion with trace events and a Python call without
+  callbacks. The built wheel prepared a request and propagated failure
+  with Codex and web imports blocked. No live Codex or browser checks ran.
+
+**Source identity.** In a temporary Git repository, a controlled turn read
+the working file, index or pinned commit at the same path. We also edited
+the file during a turn, once leaving the change and once restoring it.
+Restoration hid the changed read from start and end hashes. All five runs
+returned the same fixture and both reports marked its locations unverified.
+Only the controlled reader knew which bytes it used.
+
+**Decision and recommendation.** The developer accepts edits during a
+single-user review at their own risk. For a known working file, capture
+at completion would suffice under [this assumption](../../docs/architecture.md#identifying-the-reviewed-source).
+The index can still differ from that file. Keep the callable boundary
+provisional and the saved format unchanged. Leave source selection and
+capture open until a reviewer can identify what a finding refers to.
+
+**Delegation.** Luna High reproduced the edit and restore case and drafted
+the CLI tests. We simplified the stubs, used SDK notification types and
+checked the remaining callers after a fresh Luna review flagged a gap in
+session coverage.
+
 ## Next action
 
-Paused at the step 2 checkpoint. Await developer approval before step 3.
-If approved, trace the JSON CLI request into the reviewer and identify
-where the operation can know which source was actually examined.
+Paused at the step 3 checkpoint. Await developer approval before step 4.
+Then try a deterministic reviewer with the same operation and consumers.
+Check whether the caller can keep lens selection independent of Codex.

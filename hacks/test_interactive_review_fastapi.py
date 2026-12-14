@@ -55,7 +55,7 @@ class InteractiveReviewLifecycleTests(unittest.IsolatedAsyncioTestCase):
         return app, messages
 
     async def test_normal_completion_updates_report_and_navigation_together(self):
-        async def complete(*_args):
+        async def complete(_reviewer, **_kwargs):
             return sample_review()
 
         app, messages = await self.run_stream(complete)
@@ -71,7 +71,7 @@ class InteractiveReviewLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("High issue", stream)
 
     async def test_review_failure_clears_findings_and_returns_to_idle_controls(self):
-        async def fail(*_args):
+        async def fail(_reviewer, **_kwargs):
             raise RuntimeError("simulated review failure")
 
         app, messages = await self.run_stream(fail)
@@ -94,8 +94,8 @@ class InteractiveReviewLifecycleTests(unittest.IsolatedAsyncioTestCase):
             async def interrupt(self):
                 interrupted.set()
 
-        async def pending(*args):
-            await args[4](Turn())
+        async def pending(reviewer, **_kwargs):
+            await reviewer.on_turn(Turn())
             await interrupted.wait()
             raise server.ReviewInterrupted("Review was cancelled")
 
@@ -128,9 +128,8 @@ class InteractiveReviewLifecycleTests(unittest.IsolatedAsyncioTestCase):
             async def interrupt(self):
                 interrupted.set()
 
-        async def pending(*_args):
-            on_turn = _args[4]
-            await on_turn(Turn())
+        async def pending(reviewer, **_kwargs):
+            await reviewer.on_turn(Turn())
             turn_ready.set()
             try:
                 await asyncio.Future()

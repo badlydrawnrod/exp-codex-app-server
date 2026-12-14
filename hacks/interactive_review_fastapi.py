@@ -9,7 +9,6 @@ import uuid
 from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
-from typing import Literal
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
@@ -18,21 +17,17 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from exp_codex_app_server.review_contract import ReviewResult
+from exp_codex_app_server.review_operation import ReviewScope, run_review
 
 HACKS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = HACKS_DIR.parent
 
-# Add the experiment directory so the server can import the review operation and renderer.
+# Add the experiment directory so the server can import the Codex adapter and renderer.
 sys.path.insert(0, str(HACKS_DIR))
 from use_skills_html_highlighted import (  # noqa: E402
     render_report,
 )
-from review_operation import (  # noqa: E402
-    ReviewInterrupted,
-    ReviewerName,
-    ReviewScope,
-    run_review,
-)
+from codex_reviewer import CodexReviewer, ReviewInterrupted  # noqa: E402
 
 
 class ReviewStartRequest(BaseModel):
@@ -49,7 +44,7 @@ class ReviewStartRequest(BaseModel):
             "emergingPatterns": False,
         }
     )
-    reviewScope: Literal["repository", "current_changes"] = "repository"
+    reviewScope: ReviewScope = "repository"
     repoPath: str | None = None
     guidance: str = Field(default="", max_length=4000)
 
@@ -57,7 +52,7 @@ class ReviewStartRequest(BaseModel):
 @dataclass
 class ReviewSession:
     id: str
-    reviewers: list[ReviewerName]
+    reviewers: list[str]
     scope: ReviewScope
     guidance: str = ""
     repo_path: Path | None = None
@@ -184,13 +179,11 @@ async def review_events(
     async def execute() -> None:
         try:
             result = await run_review(
-                target_repo,
-                session.reviewers,
-                session.scope,
-                on_activity,
-                on_turn,
-                on_trace,
-                session.guidance,
+                CodexReviewer(on_activity=on_activity, on_turn=on_turn, on_trace=on_trace),
+                repo_path=target_repo,
+                lenses=session.reviewers,
+                scope=session.scope,
+                guidance=session.guidance,
             )
             await session.queue.put(("complete", result))
         except ReviewInterrupted as error:

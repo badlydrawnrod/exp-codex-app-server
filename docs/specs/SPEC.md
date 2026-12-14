@@ -17,6 +17,11 @@ revision or tells a reader whether a working file has changed since review.
 | [review_json.py](../../hacks/review_json.py) | One validated `ReviewResult` on success. A review exception produces no result and exits nonzero. |
 | [review_threads_json.py](../../hacks/review_threads_json.py) | A session with `mode`, `status` and `runs`, even in together mode. Each run retains its reviewers and either a result or an error. Partial and failed sessions exit nonzero. |
 
+The [Codex adapter](../../hacks/codex_reviewer.py) requires a completed turn
+and validates its final answer. It accepts an unphased message if there is
+no explicit final answer. Commentary and partial answers cannot supply a
+result. See the [controlled CLI tests](../../hacks/test_review_json.py).
+
 A successful review may have zero findings. In separate mode, a consumer
 can still use successful runs when another fails. Check both the exit code
 and the session status before treating coverage as complete.

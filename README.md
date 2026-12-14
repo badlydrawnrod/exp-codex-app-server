@@ -38,6 +38,9 @@ Progress and errors appear in the terminal. On success, open `review.json`
 and look for `summary`, `reviewer_summaries` and `findings`. An empty
 `findings` list is a valid result.
 
+If you edit files while a review runs, findings may refer to an earlier
+version. The tool does not lock the working tree or detect concurrent edits.
+
 ### Render a saved review offline
 
 Use the single result from `review_json.py`. With dependencies installed,

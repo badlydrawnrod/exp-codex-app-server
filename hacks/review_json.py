@@ -6,46 +6,14 @@ import logging
 import sys
 from pathlib import Path
 
-from review_operation import (
-    DEFAULT_REVIEWERS,
-    REVIEWERS,
-    ReviewerName,
-    ReviewScope,
-    run_review,
-)
+from codex_reviewer import DEFAULT_LENSES, LENSES, CodexReviewer
+from exp_codex_app_server.review_operation import run_review
 
 logger = logging.getLogger("review_json")
 
 
-async def perform_review(
-    repo_path: Path,
-    reviewers: list[ReviewerName],
-    scope: ReviewScope,
-    guidance: str = "",
-):
-    async def on_activity(message: str) -> None:
-        logger.info("%s", message)
-
-    async def on_turn(_turn: object) -> None:
-        logger.debug("Codex review turn started")
-
-    async def on_trace(event: dict[str, object]) -> None:
-        if event.get("kind") == "item":
-            logger.info(
-                "%s %s",
-                event.get("type", "review item"),
-                event.get("status", "updated"),
-            )
-
-    return await run_review(
-        repo_path,
-        reviewers,
-        scope,
-        on_activity,
-        on_turn,
-        on_trace,
-        guidance,
-    )
+async def log_activity(message: str) -> None:
+    logger.info("%s", message)
 
 
 def main() -> int:
@@ -59,7 +27,7 @@ def main() -> int:
     parser.add_argument(
         "--reviewer",
         action="append",
-        choices=tuple(REVIEWERS),
+        choices=tuple(LENSES),
         dest="reviewers",
         help=(
             "Reviewer to run; repeat to select several (default: all core bundled "
@@ -88,16 +56,21 @@ def main() -> int:
     if not repo_path.is_dir():
         parser.error(f"repository path is not a directory: {repo_path}")
 
-    reviewers: list[ReviewerName] = args.reviewers or list(DEFAULT_REVIEWERS)
-    scope: ReviewScope = args.scope
+    lenses = args.reviewers or DEFAULT_LENSES
     logger.info(
         "Reviewing %s with %s",
         repo_path,
-        ", ".join(REVIEWERS[name] for name in reviewers),
+        ", ".join(LENSES[name] for name in lenses),
     )
     try:
         review = asyncio.run(
-            perform_review(repo_path, reviewers, scope, args.guidance)
+            run_review(
+                CodexReviewer(on_activity=log_activity),
+                repo_path=repo_path,
+                lenses=lenses,
+                scope=args.scope,
+                guidance=args.guidance,
+            )
         )
     except Exception:
         logger.exception("Review failed")
