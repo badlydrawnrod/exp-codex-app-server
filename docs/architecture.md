@@ -76,10 +76,11 @@ their own models, prompts and execution paths.
 | Data and generated schema | [review_contract.py](../src/exp_codex_app_server/review_contract.py) defines SDK-independent Pydantic models. |
 | Lens names, defaults and execution | [review_operation.py](../hacks/review_operation.py) runs a read-only turn and validates its final response. [skill_discovery.py](../hacks/skill_discovery.py) checks enabled names and exact paths. See [skill locations](skills.md#runtime-reviewers). |
 | CLI output | [Compare both runners](specs/SPEC.md#review-output) before choosing a parser. |
-| Static and interactive HTML | [use_skills_html_highlighted.py](../hacks/use_skills_html_highlighted.py) renders reports and also has a separate runner. Excerpts read the current checkout, which may differ from the reviewed revision. |
+| Offline reports | [render_review.py](../hacks/render_review.py) validates one saved result and calls [Markdown](../src/exp_codex_app_server/markdown_report.py) or [HTML](../src/exp_codex_app_server/html_report.py). Both accept an optional [source resolver](../src/exp_codex_app_server/review_source.py). |
+| HTML for live reviews | [use_skills_html_highlighted.py](../hacks/use_skills_html_highlighted.py) renders reports and also has a separate runner. Excerpts read the current checkout, which may differ from the reviewed revision. |
 | Web sessions and cancellation | [interactive_review_fastapi.py](../hacks/interactive_review_fastapi.py) owns the task, queue, cleanup and Datastar patches. It still interrupts Codex turns directly. See [lifecycle tests](../hacks/test_interactive_review_fastapi.py). |
 
-Check both static output and live navigation after markup changes. The server
+When editing the live renderer, check both static output and live navigation. The server
 extracts fragments using HTML markers. A client can disconnect before the
 first activity event, so cleanup must cover initial patches too. The
 [completed experiment](../FASTAPI_DATASTAR_EXPERIMENT_PLAN.md) records the

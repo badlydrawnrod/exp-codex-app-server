@@ -38,6 +38,23 @@ Progress and errors appear in the terminal. On success, open `review.json`
 and look for `summary`, `reviewer_summaries` and `findings`. An empty
 `findings` list is a valid result.
 
+### Render a saved review offline
+
+Use the single result from `review_json.py`. With dependencies installed,
+neither command needs Codex, the reviewed repository or a running server.
+Choose fresh output filenames to avoid overwriting existing reports.
+
+```bash
+uv run --locked --offline python hacks/render_review.py --format markdown < review.json > review.md
+uv run --locked --offline python hacks/render_review.py --format html review.json > review.html
+```
+
+Open `review.html` locally and select a finding to jump to it. Both reports
+preserve attribution and any recorded evidence. **Unverified** means the
+saved location lacks the identity needed to check the source. See
+[saved reports](docs/specs/SPEC.md#saved-reports) for the source experiment
+and input limits.
+
 ### Inspect the Python and JSON representations
 
 To see both representations in the terminal, run the Pydantic example.

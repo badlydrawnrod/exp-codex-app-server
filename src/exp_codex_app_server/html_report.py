@@ -1,0 +1,121 @@
+"""Standalone reports with native fragment navigation and no external assets."""
+
+from html import escape
+
+from .review_contract import Finding, ReviewResult, SourceLocation
+from .review_source import Resolver, location_label, unverified
+
+
+_STYLE = """
+* {box-sizing:border-box}
+body {margin:0;background:#f8f9f6;color:#1c3035;font:16px/1.55 system-ui,sans-serif;
+      overflow-wrap:anywhere;border-top:5px solid #12675e}
+.layout {max-width:1120px;margin:auto;padding:4vw;display:grid;
+         grid-template-columns:minmax(14rem,1fr) minmax(0,2.7fr);gap:4vw}
+nav {align-self:start;position:sticky;top:2rem;max-height:90vh;overflow:auto}
+a {color:#12675e;text-underline-offset:.22em}
+a:focus-visible {outline:3px solid #008b7a}
+nav a {display:block;padding:.7rem 0;border-bottom:1px solid #ced9d6;
+       text-decoration:none;font-weight:600}
+nav a:hover {text-decoration:underline}
+nav span {font:14px monospace;margin-right:.6rem;color:#586865}
+h1,h2 {font-family:Georgia,serif;line-height:1.15;letter-spacing:-.025em;margin:0}
+h1 {font-size:clamp(2.5rem,5vw,4rem)}
+h2 {font-size:1.8rem;margin:.7rem 0}
+h3,nav strong {font-size:.79rem;letter-spacing:.09em;text-transform:uppercase;color:#536867}
+h3 {margin:1.4rem 0 .25rem}
+p {margin:.25rem 0;white-space:pre-wrap}
+header>p {font-size:1.18rem;margin:1rem 0 1.5rem}
+article {background:white;border:1px solid #d5ded9;border-radius:12px;
+         padding:clamp(1rem,3vw,2rem);margin:2rem 0;scroll-margin-top:1rem}
+article:target {outline:2px solid #12675e}
+small {color:#536867;font-size:.88rem}
+b {background:#e8eef0;padding:.2rem .55rem;border-radius:5px;margin-right:.6rem}
+.high {background:#fce3e0;color:#982d1d}
+.medium {background:#fef0cf;color:#744607}
+.low {background:#dff4ea;color:#135847}
+.location {border-top:1px solid #d5ded9;padding:.7rem 0}
+.location small {display:block}
+pre {overflow:auto;background:#1c3035;color:#f8f9f6;padding:1rem;border-radius:6px}
+article a {display:inline-block;margin-top:1rem;font-size:.9rem}
+@media(max-width:760px) {
+  .layout {display:flex;flex-direction:column;padding:1.2rem;gap:1.5rem}
+  nav {position:static;max-height:none;width:100%}
+  main {min-width:0}
+}
+@media print {
+  .layout {display:block;padding:0} nav,article a {display:none}
+  article {break-inside:avoid} pre {white-space:pre-wrap}
+}
+"""
+
+
+def _location(location: SourceLocation, resolve: Resolver) -> str:
+    result = resolve(location)
+    snippet = ""
+    if result.excerpt is not None:
+        snippet = f"<pre><code>{escape(result.excerpt)}</code></pre>"
+    return (
+        f'<div class="location"><code>{escape(location_label(location))}</code>'
+        f"<small>{escape(result.label)}</small>{snippet}</div>"
+    )
+
+
+def _finding(index: int, finding: Finding, resolve: Resolver) -> str:
+    reviewers = escape(", ".join(finding.reviewers)) or "Unattributed"
+    severity = escape(finding.severity)
+    parts = [
+        f'<article id="finding-{index}" tabindex="-1">',
+        f'<small><b class="{severity}">{severity.capitalize()}</b>Finding {index}</small>',
+        f"<h2>{escape(finding.title)}</h2>",
+        f"<small>{reviewers}</small>",
+        f"<p>{escape(finding.description)}</p>",
+    ]
+    for label, value in (
+        ("Evidence", finding.evidence),
+        ("Confidence", finding.confidence),
+        ("Impact", finding.impact),
+        ("Recommendation", finding.recommendation),
+    ):
+        if value is not None:
+            parts.append(f"<h3>{label}</h3><p>{escape(value)}</p>")
+    if finding.locations:
+        parts.append("<h3>Locations</h3>")
+        parts.extend(_location(location, resolve) for location in finding.locations)
+    parts.append('<a href="#overview">Back to overview ↑</a></article>')
+    return "\n".join(parts)
+
+
+def render_html(review: ReviewResult, resolve: Resolver = unverified) -> str:
+    """Render findings in input order using only the supplied evidence."""
+    nav = []
+    articles = []
+    for index, finding in enumerate(review.findings, 1):
+        nav.append(
+            f'<a href="#finding-{index}"><span>{index:02}</span>{escape(finding.title)}</a>'
+        )
+        articles.append(_finding(index, finding, resolve))
+    summaries = "".join(
+        f"<p><strong>{escape(item.reviewer)}</strong> · {escape(item.summary)}</p>"
+        for item in review.reviewer_summaries
+    )
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review report</title>
+<style>{_STYLE}</style>
+</head>
+<body id="overview">
+<div class="layout">
+<nav aria-label="Findings"><strong>Findings · {len(nav)}</strong>{''.join(nav)}</nav>
+<main>
+<header><h1>Review report</h1><p>{escape(review.summary)}</p>
+{summaries}</header>
+{''.join(articles) or '<p>No findings.</p>'}
+</main>
+</div>
+</body>
+</html>
+"""

@@ -73,7 +73,7 @@ a change when the evidence supports it.
   side and stability vary independently. Try a whole-file hash to detect
   changes. A hash alone cannot recover missing source. Keep the encoding open.
 
-- [ ] **2. Can two consumers use the same saved review?** Render the same
+- [x] **2. Can two consumers use the same saved review?** Render the same
   file as Markdown and navigable standalone HTML without starting Codex.
   Open the HTML offline and follow a finding link. Compare both reports
   with the fixture, including attribution and evidence. Separate the
@@ -170,8 +170,41 @@ show what evidence they need. Existing locations alone cannot verify excerpts.
 source identity. A fresh Luna review identified gaps in nullable field
 coverage. We added those cases and checked the complete round trip.
 
+### Step 2 — independent consumers
+
+The developer approved step 2 after step 1 was committed as `32d87ee`.
+**One saved result was enough for both reports.** The [offline commands](../../README.md#render-a-saved-review-offline)
+preserved findings, lens attribution and recorded evidence without a checkout.
+Both marked bare coordinates unverified. No changes to the producers or
+the JSON schema were needed.
+
+- All 15 local tests passed with the step 2 changes. The [consumer tests](../../hacks/test_render_review.py)
+  cover files, stdin, empty results, invalid input, sessions and escaping.
+  The built wheel reproduced both reports with SDK and web imports blocked.
+- The [source tests](../../hacks/test_report_sources.py) covered all four
+  planned cases and a replaced snapshot, with and without saved excerpts.
+  Both formats showed only the intended lines. Ambiguous captures supplied
+  no code. These tests used separate in-memory captures and temporary files.
+- In headless Firefox, a pointer click reached a visible `#finding-1` in
+  both the plain and captured examples at 1280×800 and 390×844. The local
+  files made no external requests. A separate Markdown parser check confirmed
+  literal prose and fenced excerpts. No live Codex review ran.
+
+**Recommendation.** Keep the renderers independent of source storage.
+To recheck code later, bind each location to the reviewed content at review
+time. A pinned source needs a retrievable snapshot reference. A working file
+needs a fingerprint. To show code even after either source disappears, carry
+the captured lines and their provenance. A later checkout cannot supply that
+history. Leave storage, retention and the interchange format open.
+
+**Delegation.** Luna High drafted the Markdown renderer and source matrix.
+We simplified both after inspecting the output. Terra Medium verified the
+offline navigation. A fresh Luna review prompted a parser check. Blockquotes
+were already escaped, but numbered lists showed a stray backslash. Fixed
+the escaping and added a regression check.
+
 ## Next action
 
-Paused at the step 1 checkpoint. Await developer approval before step 2.
-If approved, start with the saved two-lens fixture and test what both
-renderers can show without access to the checkout.
+Paused at the step 2 checkpoint. Await developer approval before step 3.
+If approved, trace the JSON CLI request into the reviewer and identify
+where the operation can know which source was actually examined.
