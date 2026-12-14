@@ -1,20 +1,28 @@
 """Run a read-only Codex review and return only validated domain results."""
 
+import asyncio
 import json
-from collections.abc import Awaitable, Callable
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import AsyncExitStack, aclosing, asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from openai_codex import AsyncCodex, AsyncTurnHandle, Sandbox, TextInput
+from openai_codex import AsyncCodex, Sandbox, TextInput
 from openai_codex.generated.v2_all import MessagePhase
+from openai_codex.models import Notification
 
 from exp_codex_app_server.review_contract import ReviewResult, review_schema
-from exp_codex_app_server.review_operation import ReviewRequest
+from exp_codex_app_server.review_operation import (
+    ActivityCallback,
+    ReviewInterrupted,
+    ReviewRequest,
+)
 from skill_discovery import discover_bundled_skills
 
-ActivityCallback = Callable[[str], Awaitable[None]]
+logger = logging.getLogger(__name__)
+CANCEL_TIMEOUT_SECONDS = 2
 TraceCallback = Callable[[dict[str, object]], Awaitable[None]]
-TurnCallback = Callable[[AsyncTurnHandle], Awaitable[None]]
 LENSES: dict[str, str] = {
     "grug-review": "Grug",
     "skeptic-review": "Skeptic",
@@ -33,34 +41,52 @@ DEFAULT_LENSES: list[str] = [
 ]
 
 
-class ReviewInterrupted(Exception):
-    """The Codex turn was interrupted."""
-
-
 async def _ignore(_value: object) -> None:
     pass
 
 
+@asynccontextmanager
+async def _codex_client() -> AsyncIterator[AsyncCodex]:
+    # The SDK launches a process in a worker thread. Cancelling __aenter__
+    # can lose that process before __aexit__ is registered.
+    async with AsyncExitStack() as resources:
+        client = AsyncCodex()
+        opening = asyncio.create_task(resources.enter_async_context(client))
+        try:
+            await asyncio.wait([opening])
+        except asyncio.CancelledError:
+            # Close a blocked handshake. If launch is still pending, let
+            # the stack take ownership of the late client before unwinding.
+            await client.close()
+            try:
+                async with asyncio.timeout(CANCEL_TIMEOUT_SECONDS):
+                    await asyncio.gather(opening, return_exceptions=True)
+            except TimeoutError:
+                await client.close()
+            raise
+        yield opening.result()
+
+
 @dataclass
 class CodexReviewer:
-    """Keep Codex turn and diagnostic callbacks local to this adapter."""
+    """Keep Codex turn handling and optional diagnostics local to this adapter."""
 
-    on_activity: ActivityCallback = _ignore
-    on_turn: TurnCallback = _ignore
     on_trace: TraceCallback = _ignore
 
-    async def __call__(self, request: ReviewRequest) -> ReviewResult:
+    async def __call__(
+        self, request: ReviewRequest, on_activity: ActivityCallback
+    ) -> ReviewResult:
         unknown = set(request.lenses) - LENSES.keys()
         if unknown:
             raise ValueError(f"Unknown bundled lenses: {', '.join(sorted(unknown))}")
         lenses = [name for name in LENSES if name in request.lenses]
         skills_dir = Path(__file__).resolve().parent / "skills"
-        await self.on_activity("Discovering the selected bundled reviewers")
-        async with AsyncCodex() as codex:
+        await on_activity("Discovering the selected bundled reviewers")
+        async with _codex_client() as codex:
             skills = await discover_bundled_skills(
                 codex, request.repo_path, skills_dir, lenses
             )
-            await self.on_activity("Starting a read-only Codex review")
+            await on_activity("Starting a read-only Codex review")
             thread = await codex.thread_start(
                 model="gpt-6-luna",
                 config={"model_reasoning_effort": "high"},
@@ -71,18 +97,28 @@ class CodexReviewer:
                 [TextInput(review_prompt(request, lenses)), *skills],
                 output_schema=review_schema,
             )
-            await self.on_turn(turn)
-            await self.on_activity("Reviewers are inspecting the selected scope")
-            final_response = await self._read_response(turn)
+            try:
+                await on_activity("Reviewers are inspecting the selected scope")
+                async with aclosing(turn.stream()) as events:
+                    final_response = await self._read_response(events, on_activity)
+            except asyncio.CancelledError:
+                try:
+                    async with asyncio.timeout(CANCEL_TIMEOUT_SECONDS):
+                        await turn.interrupt()
+                except Exception:
+                    logger.exception("Could not interrupt the Codex review")
+                raise
 
-        await self.on_activity("Structured response received; validating it")
+        await on_activity("Structured response received; validating it")
         return ReviewResult.model_validate_json(final_response)
 
-    async def _read_response(self, turn: AsyncTurnHandle) -> str:
+    async def _read_response(
+        self, events: AsyncIterator[Notification], on_activity: ActivityCallback
+    ) -> str:
         completed = False
         final_response = None
         unphased_response = None
-        async for event in turn.stream():
+        async for event in events:
             if event.method in (
                 "item/commandExecution/outputDelta",
                 "commandExecution/outputDelta",
@@ -97,8 +133,6 @@ class CodexReviewer:
                 continue
 
             match event.method:
-                case "turn/started":
-                    await self.on_activity("Codex review turn started")
                 case "item/started":
                     item = event.payload.item.root
                     await self.on_trace(trace_item(item, "running"))
@@ -107,8 +141,8 @@ class CodexReviewer:
                         "agentMessage": "Preparing the structured review",
                         "webSearch": "Searching for review context",
                         "mcpToolCall": "Using a connected tool",
-                    }.get(item.type, f"Working on {item.type}")
-                    await self.on_activity(activity)
+                    }.get(item.type, "Review in progress")
+                    await on_activity(activity)
                 case "item/completed":
                     item = event.payload.item.root
                     await self.on_trace(trace_item(item, "completed"))
@@ -119,7 +153,7 @@ class CodexReviewer:
                         elif item.phase is None:
                             unphased_response = item.text
                     elif item.type == "commandExecution":
-                        await self.on_activity("Repository inspection step finished")
+                        await on_activity("Repository inspection step finished")
                 case "turn/completed":
                     status = event.payload.turn.status.value
                     if status == "interrupted":

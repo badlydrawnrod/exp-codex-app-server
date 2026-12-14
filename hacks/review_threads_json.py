@@ -20,31 +20,20 @@ async def perform_run(
 ) -> dict:
     """Execute one thread and retain its result or failure for the client."""
     label = ", ".join(LENSES[name] for name in reviewers)
-    turn = None
 
     async def on_activity(message: str) -> None:
         logger.info("%s: %s", label, message)
 
-    async def on_turn(value: object) -> None:
-        nonlocal turn
-        turn = value
-
     try:
         result = await run_review(
-            CodexReviewer(on_activity=on_activity, on_turn=on_turn),
+            CodexReviewer(),
             repo_path=repo,
             lenses=reviewers,
             scope=scope,
             guidance=guidance,
+            on_activity=on_activity,
         )
         return {"reviewers": reviewers, "status": "completed", "result": result.model_dump(mode="json"), "error": None}
-    except asyncio.CancelledError:
-        if turn is not None:
-            try:
-                await turn.interrupt()
-            except Exception:
-                logger.exception("Could not interrupt %s", label)
-        raise
     except Exception as error:
         logger.exception("%s failed", label)
         return {"reviewers": reviewers, "status": "failed", "result": None, "error": str(error)}

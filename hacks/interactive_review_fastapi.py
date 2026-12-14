@@ -15,9 +15,10 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from starlette.types import Receive, Scope, Send
 
 from exp_codex_app_server.review_contract import ReviewResult
-from exp_codex_app_server.review_operation import ReviewScope, run_review
+from exp_codex_app_server.review_operation import ReviewInterrupted, ReviewScope, run_review
 
 HACKS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = HACKS_DIR.parent
@@ -27,7 +28,7 @@ sys.path.insert(0, str(HACKS_DIR))
 from use_skills_html_highlighted import (  # noqa: E402
     render_report,
 )
-from codex_reviewer import CodexReviewer, ReviewInterrupted  # noqa: E402
+from codex_reviewer import CodexReviewer  # noqa: E402
 
 
 class ReviewStartRequest(BaseModel):
@@ -63,8 +64,40 @@ class ReviewSession:
     trace_item_ids: dict[str, int] = field(default_factory=dict)
     trace_output: dict[int, str] = field(default_factory=dict)
     next_trace_id: int = 0
-    turn: object | None = None
-    cancel_requested: bool = False
+    task: asyncio.Task[ReviewResult] | None = None
+
+    async def finish(self, app: FastAPI) -> None:
+        if self.task is not None and not self.task.done():
+            if not self.task.cancelling():
+                self.task.cancel()
+            # A disconnected request can itself be cancelled. Do not pass a
+            # second cancellation through to the review while it cleans up.
+            await asyncio.wait([self.task])
+        if app.state.active_review is self:
+            app.state.active_review = None
+
+
+class ReviewStream(StreamingResponse):
+    """Cover disconnects while sending headers or a yielded patch."""
+
+    def __init__(self, session: ReviewSession, repo_path: Path, app: FastAPI):
+        self.session = session
+        self.app = app
+        self.events = review_events(session, repo_path, app)
+        super().__init__(
+            self.events,
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await self.events.aclose()
+            # The generator might never have started or its cleanup was
+            # interrupted by the response's disconnect listener.
+            await self.session.finish(self.app)
 
 
 def create_app(
@@ -126,20 +159,18 @@ def create_app(
         )
         # No await occurs between checking and assigning: one event-loop request wins.
         app.state.active_review = session
-        return StreamingResponse(
-            review_events(session, target_repo, app),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-        )
+        return ReviewStream(session, target_repo, app)
 
     @app.post("/reviews/{review_id}/cancel")
     async def cancel_review(review_id: str) -> dict[str, str]:
         session: ReviewSession | None = app.state.active_review
         if session is None or session.id != review_id:
             raise HTTPException(status_code=404, detail="No matching active review")
-        session.cancel_requested = True
-        if session.turn is not None:
-            await session.turn.interrupt()
+        task = session.task
+        if task is None or task.done():
+            raise HTTPException(status_code=409, detail="No pending review to cancel")
+        if not task.cancelling():
+            task.cancel()
         return {"status": "cancellation requested"}
 
     return app
@@ -171,28 +202,29 @@ async def review_events(
     async def on_trace(event: dict[str, object]) -> None:
         await session.queue.put(("trace", event))
 
-    async def on_turn(turn: object) -> None:
-        session.turn = turn
-        if session.cancel_requested:
-            await turn.interrupt()
-
-    async def execute() -> None:
+    def finished(task: asyncio.Task[ReviewResult]) -> None:
+        # A task cancelled before its first instruction never runs a finally block.
         try:
-            result = await run_review(
-                CodexReviewer(on_activity=on_activity, on_turn=on_turn, on_trace=on_trace),
-                repo_path=target_repo,
-                lenses=session.reviewers,
-                scope=session.scope,
-                guidance=session.guidance,
-            )
-            await session.queue.put(("complete", result))
-        except ReviewInterrupted as error:
-            await session.queue.put(("cancelled", str(error)))
+            result = task.result()
+        except (asyncio.CancelledError, ReviewInterrupted):
+            session.queue.put_nowait(("cancelled", None))
         except Exception as error:
-            await session.queue.put(("error", str(error)))
+            session.queue.put_nowait(("error", str(error)))
+        else:
+            session.queue.put_nowait(("complete", result))
 
-    task = asyncio.create_task(execute())
-    stream_terminal = False
+    task = asyncio.create_task(
+        run_review(
+            CodexReviewer(on_trace=on_trace),
+            repo_path=target_repo,
+            lenses=session.reviewers,
+            scope=session.scope,
+            guidance=session.guidance,
+            on_activity=on_activity,
+        )
+    )
+    session.task = task
+    task.add_done_callback(finished)
     try:
         starting_activity = f"Starting review in {target_repo}"
         yield patch_signals(
@@ -255,7 +287,6 @@ async def review_events(
                                     trace_output_html(output, trace_id),
                                 )
             elif kind == "complete":
-                stream_terminal = True
                 review = payload
                 navigation, report_document = render_report_parts(
                     review, target_repo, app.state.theme
@@ -278,7 +309,6 @@ async def review_events(
                 yield patch_elements("#review-document", report_document)
                 return
             elif kind == "cancelled":
-                stream_terminal = True
                 empty_review = ReviewResult(
                     summary="", reviewer_summaries=[], findings=[]
                 )
@@ -306,7 +336,6 @@ async def review_events(
                 )
                 return
             else:
-                stream_terminal = True
                 message = str(payload) or "Review failed; see server logs for details"
                 empty_review = ReviewResult(
                     summary="", reviewer_summaries=[], findings=[]
@@ -330,27 +359,7 @@ async def review_events(
                 )
                 return
     finally:
-        # A dropped SSE connection abandons this review. Interrupt the SDK
-        # turn before cancelling its consumer so it does not keep running
-        # after the page has gone away. It may have completed while its final
-        # queue item was waiting to be rendered; interrupt is best-effort then.
-        if (
-            not stream_terminal
-            and session.turn is not None
-            and not session.cancel_requested
-        ):
-            try:
-                await session.turn.interrupt()
-            except Exception:
-                pass
-        if not task.done():
-            task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
-        if app.state.active_review is session:
-            app.state.active_review = None
+        await session.finish(app)
 
 
 def patch_signals(**signals: object) -> str:

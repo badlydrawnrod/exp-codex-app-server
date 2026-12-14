@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from fastapi import HTTPException, Request
+from starlette.requests import ClientDisconnect
 
 import interactive_review_fastapi as server
 from exp_codex_app_server.review_contract import Finding, ReviewResult, ReviewerSummary
@@ -84,83 +85,124 @@ class InteractiveReviewLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("simulated review failure", stream)
         self.assertIn('data-on:click="@post(\'/reviews\')"', stream)
 
-    async def test_cancel_endpoint_interrupts_turn_and_renders_terminal_state(self):
-        app = server.create_app(Path.cwd())
-        session = server.ReviewSession("review-1", ["skeptic-review"], "repository")
-        app.state.active_review = session
-        interrupted = asyncio.Event()
+    async def test_cancel_before_start_and_during_work(self):
+        async with asyncio.timeout(2):
+            for before_start in (True, False):
+                app = server.create_app()
+                started = asyncio.Event()
+                cleaned = asyncio.Event()
 
-        class Turn:
-            async def interrupt(self):
-                interrupted.set()
+                async def pending(_reviewer, **kwargs):
+                    try:
+                        await kwargs["on_activity"]("Review underway")
+                        started.set()
+                        await asyncio.Future()
+                    finally:
+                        cleaned.set()
 
-        async def pending(reviewer, **_kwargs):
-            await reviewer.on_turn(Turn())
-            await interrupted.wait()
-            raise server.ReviewInterrupted("Review was cancelled")
+                response = await self.start_endpoint(app)(self.request({}))
+                stream = response.body_iterator
+                with patch.object(server, "run_review", pending):
+                    await anext(stream)
+                    if not before_start:
+                        await started.wait()
+                    reply = await self.cancel_endpoint(app)(app.state.active_review.id)
+                    tail = "".join([message async for message in stream])
 
-        cancel_endpoint = next(
+                self.assertEqual(reply, {"status": "cancellation requested"})
+                self.assertEqual(started.is_set(), not before_start)
+                self.assertEqual(cleaned.is_set(), not before_start)
+                self.assertIn('signals {"status":"cancelled"', tail)
+                self.assertNotIn('signals {"status":"complete"', tail)
+                self.assertIn("Review cancelled", tail)
+                self.assertIn("Start review", tail)
+                self.assertIsNone(app.state.active_review)
+
+    async def test_cancellation_cannot_replace_a_finished_result(self):
+        app = server.create_app()
+        response = await self.start_endpoint(app)(self.request({}))
+        stream = response.body_iterator
+        with patch.object(server, "run_review", return_value=sample_review()):
+            await anext(stream)
+            session = app.state.active_review
+            await session.task
+            with self.assertRaises(HTTPException) as error:
+                await self.cancel_endpoint(app)(session.id)
+            self.assertEqual(error.exception.status_code, 409)
+            tail = "".join([message async for message in stream])
+        self.assertIn('signals {"status":"complete"', tail)
+        self.assertIsNone(app.state.active_review)
+
+    async def test_disconnect_during_send_releases_review_even_before_first_patch(self):
+        app = server.create_app()
+        for failed_send in ("http.response.start", "http.response.body"):
+            with self.subTest(failed_send=failed_send):
+                request = self.request({})
+                response = await self.start_endpoint(app)(request)
+                request.scope["asgi"] = {"spec_version": "2.4"}
+
+                async def send(event):
+                    if event["type"] == failed_send:
+                        raise OSError("disconnected")
+
+                with patch.object(server, "run_review"), self.assertRaises(ClientDisconnect):
+                    await response(request.scope, request.receive, send)
+                self.assertIsNone(app.state.active_review)
+
+    async def test_disconnect_waits_for_cleanup_before_restart(self):
+        app = server.create_app()
+        request = self.request({})
+        response = await self.start_endpoint(app)(request)
+        request.scope["asgi"] = {"spec_version": "2.3"}
+        progress = asyncio.Event()
+        cleaning = asyncio.Event()
+        release = asyncio.Event()
+        cleaned = asyncio.Event()
+
+        async def pending(_reviewer, **kwargs):
+            try:
+                await kwargs["on_activity"]("Review underway")
+                await asyncio.Future()
+            finally:
+                cleaning.set()
+                await release.wait()
+                cleaned.set()
+
+        async def send(event):
+            if b"Review underway" in event.get("body", b""):
+                progress.set()
+
+        async def receive():
+            await progress.wait()
+            return {"type": "http.disconnect"}
+
+        with patch.object(server, "run_review", pending):
+            async with asyncio.timeout(2):
+                streaming = asyncio.create_task(response(request.scope, receive, send))
+                await cleaning.wait()
+                try:
+                    with self.assertRaises(HTTPException) as error:
+                        await self.start_endpoint(app)(self.request({}))
+                    self.assertEqual(error.exception.status_code, 409)
+                finally:
+                    release.set()
+                await streaming
+                self.assertTrue(cleaned.is_set())
+                self.assertIsNone(app.state.active_review)
+
+                restarted = await self.start_endpoint(app)(self.request({}))
+                self.assertEqual(restarted.media_type, "text/event-stream")
+                await anext(restarted.body_iterator)
+                await restarted.body_iterator.aclose()
+                self.assertIsNone(app.state.active_review)
+
+    @staticmethod
+    def cancel_endpoint(app):
+        return next(
             route.endpoint
             for route in app.routes
             if getattr(route, "path", None) == "/reviews/{review_id}/cancel"
         )
-        with patch.object(server, "run_review", pending):
-            stream = server.review_events(session, Path.cwd(), app)
-            await anext(stream)
-            await anext(stream)
-            await anext(stream)
-            response = await cancel_endpoint("review-1")
-            tail = "".join([message async for message in stream])
-
-        self.assertEqual(response, {"status": "cancellation requested"})
-        self.assertIn('signals {"status":"cancelled"', tail)
-        self.assertIn("Review cancelled", tail)
-        self.assertIsNone(app.state.active_review)
-
-    async def test_disconnect_interrupts_review_and_releases_concurrent_start_lock(self):
-        app = server.create_app(Path.cwd())
-        session = server.ReviewSession("review-1", ["skeptic-review"], "repository")
-        app.state.active_review = session
-        interrupted = asyncio.Event()
-        turn_ready = asyncio.Event()
-
-        class Turn:
-            async def interrupt(self):
-                interrupted.set()
-
-        async def pending(reviewer, **_kwargs):
-            await reviewer.on_turn(Turn())
-            turn_ready.set()
-            try:
-                await asyncio.Future()
-            except asyncio.CancelledError:
-                raise
-
-        with patch.object(server, "run_review", pending):
-            stream = server.review_events(session, Path.cwd(), app)
-            await anext(stream)
-            await anext(stream)
-            await anext(stream)
-            await asyncio.wait_for(turn_ready.wait(), timeout=1)
-            self.assertIsInstance(session.turn, Turn)
-            self.assertFalse(session.cancel_requested)
-            with self.assertRaises(HTTPException) as error:
-                await self.start_endpoint(app)(self.request({}))
-            self.assertEqual(error.exception.status_code, 409)
-
-            # Closing the generator represents the client dropping its SSE
-            # connection (for example during a refresh or navigation away).
-            await stream.aclose()
-
-        self.assertTrue(interrupted.is_set())
-        self.assertIsNone(app.state.active_review)
-        response = await self.start_endpoint(app)(self.request({}))
-        self.assertEqual(response.media_type, "text/event-stream")
-        self.assertIsNotNone(app.state.active_review)
-        with patch.object(server, "run_review", pending):
-            await anext(response.body_iterator)
-            await response.body_iterator.aclose()
-        self.assertIsNone(app.state.active_review)
 
     @staticmethod
     def start_endpoint(app):

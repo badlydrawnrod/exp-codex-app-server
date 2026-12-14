@@ -80,7 +80,7 @@ their own models, prompts and execution paths.
 | CLI output | [Compare both runners](specs/SPEC.md#review-output) before choosing a parser. |
 | Offline reports | [render_review.py](../hacks/render_review.py) validates one saved result and calls [Markdown](../src/exp_codex_app_server/markdown_report.py) or [HTML](../src/exp_codex_app_server/html_report.py). Both accept an optional [source resolver](../src/exp_codex_app_server/review_source.py). |
 | HTML for live reviews | [use_skills_html_highlighted.py](../hacks/use_skills_html_highlighted.py) renders reports and also has a separate runner. Excerpts read the current checkout, which may differ from the reviewed revision. |
-| Web sessions and cancellation | [interactive_review_fastapi.py](../hacks/interactive_review_fastapi.py) owns the task, queue, cleanup and Datastar patches. It still interrupts Codex turns directly. See [lifecycle tests](../hacks/test_interactive_review_fastapi.py). |
+| Web sessions and cancellation | [interactive_review_fastapi.py](../hacks/interactive_review_fastapi.py) owns the task, queue, cleanup and Datastar patches. See [lifecycle tests](../hacks/test_interactive_review_fastapi.py). |
 
 When editing the live renderer, check both static output and live navigation. The server
 extracts fragments using HTML markers. A client can disconnect before the
@@ -96,10 +96,16 @@ lens names, scope and guidance to `run_review`. Each reviewer checks which
 requests it supports. For example, the TOML reviewer cannot interpret
 free-text guidance.
 
-The reviewer is an async callable that takes one request and returns a
-validated `ReviewResult` or raises. A caller that only needs the result
-can omit all callbacks. The web and session callers still use Codex turn
-handles for cancellation. The Python interface is experimental.
+The experimental reviewer callable takes a request and an async activity
+callback. The operation supplies a no-op when the caller only wants a
+result. CLI logs and web status panels use the same messages. The web
+trace also uses Codex tool details and output deltas, so it subscribes
+directly to the adapter for those diagnostics.
+
+The caller owns the asyncio task. The reviewer owns cleanup. Only the
+Codex adapter knows when it has a turn to interrupt. The task's outcome
+supplies success, failure or cancellation, even if the reviewer never
+started. See [observation and cancellation](specs/SPEC.md#observing-and-cancelling-a-review).
 
 ### Identifying the reviewed source
 

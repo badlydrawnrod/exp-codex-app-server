@@ -40,6 +40,22 @@ free-text guidance. Unsupported requests fail with a diagnostic on stderr,
 a nonzero exit and no result. A caller
 must be able to distinguish an incomplete check from valid TOML.
 
+### Observing and cancelling a review
+
+**Experiment.** Callers can pass an async `on_activity` callback to
+[`run_review`](../../src/exp_codex_app_server/review_operation.py). Messages
+are for display. The same successful review returns the same result with
+or without a listener. The reviewer awaits the callback, so a slow callback
+delays the review and an exception propagates. Await the operation to learn
+the outcome.
+
+Cancel the asyncio task and await it for cleanup. Cancellation before it
+starts skips the review. During work, cancellation takes effect at an
+await point and yields no result. The Codex adapter attempts to interrupt
+an active turn before closing the client. A failed interrupt cannot turn
+cancellation into success. The TOML check runs synchronously once parsing
+starts. See the [operation tests](../../hacks/test_review_operation.py).
+
 ## Saved reports
 
 **Current experiment.** The [report command](../../README.md#render-a-saved-review-offline)
@@ -65,6 +81,13 @@ memory. The JSON producers do not collect them.
 See the [current user workflow](../../README.md#run-an-interactive-review-server)
 and [lifecycle tests](../../hacks/test_interactive_review_fastapi.py) for
 completion, cancellation, failure, disconnect and concurrent start behaviour.
+
+Cancelling a pending review clears the findings and restores the start
+control, even before the first progress message. A disconnect also cancels
+pending work. A new review can start after cleanup. Once the task has
+finished, a cancel request cannot change its outcome. The endpoint returns
+409 if the session is still open without a pending task and 404 if the
+session ID no longer matches.
 
 Add lasting contracts here or link a focused document from this index.
 Follow the [specification rules](../engineering.md#specifications) when

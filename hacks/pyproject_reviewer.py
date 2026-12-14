@@ -9,13 +9,15 @@ from exp_codex_app_server.review_contract import (
     ReviewerSummary,
     SourceLocation,
 )
-from exp_codex_app_server.review_operation import ReviewRequest
+from exp_codex_app_server.review_operation import ActivityCallback, ReviewRequest
 
 LENSES = {"toml-syntax": "TOML syntax"}
 DEFAULT_LENSES = list(LENSES)
 
 
-async def review_pyproject(request: ReviewRequest) -> ReviewResult:
+async def review_pyproject(
+    request: ReviewRequest, on_activity: ActivityCallback
+) -> ReviewResult:
     """Report the first parser error. An unreadable file fails the review."""
     if request.lenses != ("toml-syntax",):
         raise ValueError("The pyproject reviewer supports only the toml-syntax lens")
@@ -24,6 +26,7 @@ async def review_pyproject(request: ReviewRequest) -> ReviewResult:
     if request.guidance.strip():
         raise ValueError("The pyproject reviewer does not accept free-text guidance")
 
+    await on_activity("Checking pyproject.toml syntax")
     path = request.repo_path / "pyproject.toml"
     if not stat.S_ISREG(path.lstat().st_mode):
         raise ValueError(f"Expected a regular file at {path}")

@@ -114,7 +114,7 @@ a change when the evidence supports it.
   requiring identical findings. If switching requires a provider check in
   a consumer, revisit step 3. Keep the smallest interface both need.
 
-- [ ] **5. Can callers observe and cancel without knowing about turns?**
+- [x] **5. Can callers observe and cancel without knowing about turns?**
   Run a controlled review with and without a progress observer. Compare
   final results. Cancel before the first event and during work. Exercise
   disconnect and restart using the [web lifecycle tests](../../hacks/test_interactive_review_fastapi.py).
@@ -282,7 +282,46 @@ symlinks allowed an empty success for an unperformed check. We clarified
 the failure case and added a regression test. A fresh Luna review identified
 the missing permission check, which we ran in a temporary directory.
 
+### Step 5 — observation and cancellation
+
+The developer approved step 5 after step 4 was committed as `9fcb5c2`.
+**Callers can use an ordinary asyncio task.** The [operation](../../src/exp_codex_app_server/review_operation.py)
+accepts an optional activity callback. The CLI and web status panel need
+only display messages. The task supplies the outcome. Only the Codex
+adapter interrupts a turn. The web trace still opts into tool diagnostics.
+
+- All 29 local tests passed. The [operation tests](../../hacks/test_review_operation.py)
+  compared each reviewer's result with and without an observer. Cancellation
+  before the first event skipped execution. During work it discarded even
+  a valid answer received before completion. An interrupt failure still
+  yielded cancellation. The session runner propagated cancellation. The
+  offline TOML command's stdout still rendered as Markdown.
+- Closing the event generator alone missed disconnects while sending
+  headers or patches. The [web tests](../../hacks/test_interactive_review_fastapi.py)
+  drove the streaming response through ASGI as well. A second start was
+  rejected during cleanup and succeeded afterwards. A cancel request after
+  completion could not replace the result.
+- A temporary local process stood in for the app-server behind the installed
+  SDK. We stubbed skill discovery and thread creation. Cancelling during
+  launch or initialisation initially left the process running. After the
+  adapter change, the process exited in both cases, during turn startup,
+  during streaming and when it ignored the interrupt. The adapter allows
+  two seconds for a late launch or an interrupt reply. This is best effort.
+  No live Codex or browser check ran.
+
+**Recommendation.** Keep task cancellation and the [optional callback](../../docs/specs/SPEC.md#observing-and-cancelling-a-review).
+The callback is awaited, so a failing observer can fail a run. Cancellation
+is cooperative and cannot pre-empt synchronous TOML parsing. Keep tool
+output and command details out of the core. In step 6, use run outcomes
+to reason about coverage without replaying progress.
+
+**Delegation.** Luna High traced SDK cleanup and drafted the web tests.
+The first stubs missed the positional reviewer argument. We corrected
+the call shape and expanded the checks beyond generator closure after
+reproducing the disconnect gaps. A fresh Luna review prompted an explicit
+check and documentation of observer failure.
+
 ## Next action
 
-Paused at the step 4 checkpoint. Await developer approval before step 5.
-Then test progress and cancellation without exposing Codex turns to callers.
+Paused at the step 5 checkpoint. Await developer approval before step 6.
+Then compare shared and independent runs and check what survives filtering.

@@ -24,7 +24,7 @@ def select_engine(name: str) -> tuple[Reviewer, dict[str, str], list[str]]:
 
     from codex_reviewer import DEFAULT_LENSES, LENSES, CodexReviewer
 
-    return CodexReviewer(on_activity=log_activity), LENSES, DEFAULT_LENSES
+    return CodexReviewer(), LENSES, DEFAULT_LENSES
 
 
 def main() -> int:
@@ -84,6 +84,7 @@ def main() -> int:
                 lenses=lenses,
                 scope=args.scope,
                 guidance=args.guidance,
+                on_activity=log_activity,
             )
         )
     except Exception as error:

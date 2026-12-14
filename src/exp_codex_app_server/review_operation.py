@@ -18,7 +18,16 @@ class ReviewRequest(BaseModel, frozen=True, extra="forbid"):
     guidance: str
 
 
-type Reviewer = Callable[[ReviewRequest], Awaitable[ReviewResult]]
+type ActivityCallback = Callable[[str], Awaitable[None]]
+type Reviewer = Callable[[ReviewRequest, ActivityCallback], Awaitable[ReviewResult]]
+
+
+class ReviewInterrupted(Exception):
+    """The reviewer reported an interruption without a result."""
+
+
+async def _ignore_activity(message: str) -> None:
+    pass
 
 
 async def run_review(
@@ -28,8 +37,9 @@ async def run_review(
     lenses: Sequence[str],
     scope: ReviewScope = "repository",
     guidance: str = "",
+    on_activity: ActivityCallback = _ignore_activity,
 ) -> ReviewResult:
-    """Prepare one request. Reviewers return a validated result or raise."""
+    """Await the result or cancel the task. Activity messages are for display."""
     if isinstance(lenses, str):
         raise TypeError("Pass lens names as a list or tuple, even for a single lens")
     request = ReviewRequest(
@@ -38,4 +48,4 @@ async def run_review(
         scope=scope,
         guidance=guidance,
     )
-    return await reviewer(request)
+    return await reviewer(request, on_activity)

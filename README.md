@@ -135,7 +135,7 @@ uv run --locked python hacks/interactive_review_fastapi.py
 2. Enter an absolute path or one beginning with `~`. Select reviewers and
    choose the whole repository or current changes. Add guidance if useful.
 3. Choose **Start review**. Watch elapsed time and the live activity trace.
-   Long output is capped. Use **Cancel review** to interrupt the turn.
+   Long output is capped. Use **Cancel review** to stop the review.
 4. After validation, inspect summaries, severity counts, attribution and
    highlighted excerpts. Aiken Drum findings include evidence, impact and
    confidence. Failures and cancellations clear the findings.
