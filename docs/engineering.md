@@ -19,6 +19,22 @@ before connecting a runner to a consumer.
 - Trace changed data through validation, serialisation and a consumer.
   Check empty results, errors and attribution.
 
+### Check a tool from the caller’s perspective
+
+- Can a person or program read the output in a documented, standard format
+  and select just the information needed? Check that another tool can use
+  it without parsing display text.
+- Can callers distinguish failure from an empty result? Give programs a
+  structured reason and people enough context to recover, including a
+  corrective action when known.
+- Do the CLI, web app and Python API share the same operation and invariants?
+  Use deterministic code for validation and mechanical work. Reserve agent
+  judgement for questions that need it.
+- For operations that change state, offer a preview where practical. Recheck
+  preconditions before applying a change. If the target has changed in a way
+  that invalidates the proposal, stop and report the conflict. Never silently
+  overwrite someone else’s work.
+
 ### Enforce agreed conventions mechanically
 
 Prevent mistakes by design where practical. Automate routine corrections

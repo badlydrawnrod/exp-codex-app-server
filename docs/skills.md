@@ -14,7 +14,8 @@ instructions directly.
 
 ## Runtime reviewers
 
-The review experiments load selected skills from
+The review experiments implement [review lenses](architecture.md#review-vocabulary)
+by loading selected skills from
 [`hacks/skills/`](../hacks/skills/) by exact path. Grug and Skeptic already
 live there and can also be read directly by contributors. The four workflows
 under `.agents/skills/` are for contributors. Adding one there does not add a

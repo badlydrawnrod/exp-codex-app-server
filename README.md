@@ -20,6 +20,10 @@ start with [AGENTS.md](AGENTS.md).
 
 ## Review a repository with bundled skills
 
+The CLI and web app call Grug, Skeptic and the other perspectives
+“reviewers”. In the [architecture vocabulary](docs/architecture.md#review-vocabulary),
+these are **review lenses**. One reviewer can apply several lenses.
+
 ### Save your first review
 
 With Codex configured, run this from the project root. Replace

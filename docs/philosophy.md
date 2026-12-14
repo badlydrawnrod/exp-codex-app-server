@@ -37,6 +37,18 @@ choices. A type can prevent a mistaken connection. A regression test can
 protect behaviour long after the original discussion. Keep the rationale
 discoverable so future contributors can challenge the rule as needs change.
 
+## Design tools for people, agents and programs
+
+A person reading the repository and an agent working from a small part of
+it should be able to find the same operation, understand its consequences
+and check its outcome. Give each interface access to the same underlying
+capabilities and rules. Keep the information useful outside the interface
+that produced it.
+
+For example, someone investigating one finding should be able to retrieve
+its evidence and attribution without replaying a review or reading an entire
+transcript. See [how to check a tool from the caller’s perspective](engineering.md#check-a-tool-from-the-callers-perspective).
+
 ## Make independent work possible
 
 The operating system analogy is useful where simple conventions let
