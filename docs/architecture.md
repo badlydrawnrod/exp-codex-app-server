@@ -2,24 +2,26 @@
 
 ## Composable review tools
 
-**Accepted direction, 11 December 2026.** Run a review once and decide later how to use it.
+**Accepted direction.** Run a review once and decide later how to use it.
 A reviewer can produce findings without knowing who will consume them.
 A consumer can interpret them without knowing how to run the reviewer.
 See the [Repo OS philosophy](philosophy.md) and [current behaviour](specs/SPEC.md).
 
-**Revised direction, 14 December 2026.** Build a small Python library with
-a provider-independent core. Make a self-describing, versioned review
-session the default artefact to save, even for one run. Keep a successful
-`ReviewResult` available for explicit extraction. Extracting it loses the
-request and any failures in other runs.
+Build a small Python library with a provider-independent core. Save a
+self-describing, versioned review session by default, even for one run.
+Preserve the request, reviewer, run outcomes and known source evidence.
+Keep a successful `ReviewResult` available for explicit extraction;
+extracting it loses the request and failures in other runs.
 
 **Architectural test.** Can a person or program with only the saved review
 tell what was requested, what was examined, what was observed and what
 remains uncertain?
 
-Today the [two JSON commands](specs/SPEC.md#review-output) still have
-distinct outputs. The session records outcomes but omits the original
-scope and guidance. The revised direction leaves their migration open.
+The [two JSON commands](specs/SPEC.md#review-output) still have distinct
+outputs and do not produce the richer saved artefact. The immediate direction
+is an end-to-end path that runs a review, saves its request and outcomes,
+then lets independent consumers select and present it. The format and
+migration remain open.
 
 ## Review vocabulary
 
@@ -70,8 +72,9 @@ on both sides of a review.
   observations. The application records the request and execution facts
   it can establish, including which reviewer ran.
 - **Selection.** Let tools select findings independently of rendering.
-  Preserve run boundaries, attribution, failures and original counts.
-  A finding can inform an inspectable proposal. It never authorises an edit.
+  Preserve criteria, run boundaries, attribution, failures and original counts.
+  References must trace findings and evidence back to their run. A finding
+  can inform an inspectable proposal; it never authorises an edit.
 - **Presentation.** Markdown, standalone HTML and interactive views share
   selection and evidence rules. Compose full HTML pages and individual
   fragments from shared rendering functions. Keep FastAPI, Datastar and
@@ -92,10 +95,10 @@ and compatibility checks as the format evolves.
 
 ## Open questions and experiments
 
-The next experiments test what a saved session must carry, how a separate program can refer to
-selected findings and how the web app can reuse saved and live reviews.
-The exact JSON format, compatibility policy, finding identity, handling
-of cancellation in saved sessions and command names remain open.
+The experiments support the boundaries above; their artefacts and identifiers
+are prototypes. Open questions include the JSON format and compatibility
+policy, durable finding identity, source capture and snapshot retrieval,
+cancellation in saved sessions, and how to generate and assess concrete changes.
 
 ## Shared review path
 
@@ -109,14 +112,18 @@ their own models, prompts and execution paths.
 | Deterministic review | [pyproject_reviewer.py](../hacks/pyproject_reviewer.py) checks TOML syntax with the standard library. See [how to run it](../README.md#try-a-review-without-codex). |
 | Bundled lenses and Codex execution | [codex_reviewer.py](../hacks/codex_reviewer.py) owns the lens catalogue, prompt, read-only turn, diagnostics and response validation. [skill_discovery.py](../hacks/skill_discovery.py) checks enabled names and exact paths. See [skill locations](skills.md#runtime-reviewers). |
 | Session outcomes | [review_session.py](../src/exp_codex_app_server/review_session.py) validates the session and individual run outcomes. |
+| Saved intent and sources | [review_artifact.py](../hacks/review_artifact.py) prototypes a session with declared intent and run-scoped captures. The review commands do not yet produce it. |
+| Independent selection | [select_findings.py](../hacks/select_findings.py) prototypes a selection; [propose_fixes.py](../hacks/propose_fixes.py) consumes it and restates recommendations without generating patches. |
 | CLI output | [Compare both runners](specs/SPEC.md#review-output) before choosing a parser. |
 | Offline reports | [render_review.py](../hacks/render_review.py) validates one result or session. [report_view.py](../src/exp_codex_app_server/report_view.py) selects findings for [Markdown](../src/exp_codex_app_server/markdown_report.py) or [HTML](../src/exp_codex_app_server/html_report.py). For a single result both accept a [source resolver](../src/exp_codex_app_server/review_source.py). |
 | HTML for live reviews | [use_skills_html_highlighted.py](../hacks/use_skills_html_highlighted.py) renders reports and also has a separate runner. Excerpts read the current checkout, which may differ from the reviewed revision. |
 | Web sessions and cancellation | [interactive_review_fastapi.py](../hacks/interactive_review_fastapi.py) owns the task, queue, cleanup and Datastar patches. See [lifecycle tests](../hacks/test_interactive_review_fastapi.py). |
 
-When editing the live renderer, check both static output and live navigation. The server
-extracts fragments using HTML markers. A client can disconnect before the
-first activity event, so cleanup must cover initial patches too. The
+The web experiment shares session HTML rendering between saved views and
+live completion. Its live shell owns controls and connection state. Check
+static output and live navigation when changing either. Some terminal-state
+fragments still use HTML markers. A client can disconnect before the first
+activity event, so cleanup must cover initial patches too. The
 [completed experiment](../FASTAPI_DATASTAR_EXPERIMENT_PLAN.md) records the
 original scope and evidence.
 
@@ -149,6 +156,7 @@ the reviewer’s actual attribution visible separately.
 
 The [offline reports](specs/SPEC.md#saved-reports) select findings within
 each run. They keep failures visible and label summaries of the full run.
+Distinguish an empty success, no filter matches and an incomplete review.
 Two runs may describe the same problem with different evidence or locations.
 Keep both observations until we know how to establish equivalence. A source
 capture for one run cannot verify another run's locations.
@@ -159,7 +167,10 @@ Keep three questions separate. A location says where to look. Source
 identity says which bytes were examined. Evidence records what supports
 the observation. Establish identity during the run when possible. Mark it
 unverified when unknown. A comparison side (`base` or `head`) can refer to
-either a pinned snapshot or a transient file.
+either a pinned snapshot or a transient file. A digest checks supplied bytes;
+it cannot recover them or prove what the reviewer read. A saved excerpt can
+preserve evidence when source bytes are unavailable. Scope captures to their
+run so another run cannot silently supply evidence.
 
 **Single-user assumption.** The user accepts the consequences of changing
 files during a review. For a finding known to refer to the working file,
