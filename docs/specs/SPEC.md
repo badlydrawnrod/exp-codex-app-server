@@ -7,8 +7,10 @@ calls for reusable review data. The scripts below do not yet share a versioned
 interchange format.
 
 Both JSON commands send progress to stderr. The shared
-[ReviewResult](../../hacks/review_contract.py) contains a summary, per-reviewer
-summaries and findings. Consult the model for exact fields and nullability.
+[ReviewResult](../../src/exp_codex_app_server/review_contract.py) contains a summary, per-reviewer
+summaries and findings. A location records a path, comparison side
+(`base` or `head`) and nullable line numbers. Neither side identifies a
+revision or tells a reader whether a working file has changed since review.
 
 | Command | What a consumer receives on stdout |
 | --- | --- |

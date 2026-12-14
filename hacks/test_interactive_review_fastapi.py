@@ -8,7 +8,7 @@ from unittest.mock import patch
 from fastapi import HTTPException, Request
 
 import interactive_review_fastapi as server
-from review_contract import Finding, ReviewResult, ReviewerSummary
+from exp_codex_app_server.review_contract import Finding, ReviewResult, ReviewerSummary
 
 
 def sample_review() -> ReviewResult:

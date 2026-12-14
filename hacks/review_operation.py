@@ -8,7 +8,7 @@ from typing import Literal
 
 from openai_codex import AsyncCodex, Sandbox, TextInput
 
-from review_contract import ReviewResult, review_schema
+from exp_codex_app_server.review_contract import ReviewResult, review_schema
 from skill_discovery import discover_bundled_skills
 
 ReviewerName = Literal[

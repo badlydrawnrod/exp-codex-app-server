@@ -9,7 +9,7 @@ from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import TextLexer, guess_lexer_for_filename
 from pygments.util import ClassNotFound
-from review_contract import (
+from exp_codex_app_server.review_contract import (
     ReviewResult,
     SourceLocation,
     review_schema,

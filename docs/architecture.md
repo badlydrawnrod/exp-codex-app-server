@@ -71,9 +71,9 @@ can rely on today.
 These are the current experiments. Earlier standalone examples can have
 their own models, prompts and execution paths.
 
-| To change | Start in `hacks/` |
+| To change | Start here |
 | --- | --- |
-| Data and generated schema | [review_contract.py](../hacks/review_contract.py) defines SDK-independent Pydantic models. |
+| Data and generated schema | [review_contract.py](../src/exp_codex_app_server/review_contract.py) defines SDK-independent Pydantic models. |
 | Lens names, defaults and execution | [review_operation.py](../hacks/review_operation.py) runs a read-only turn and validates its final response. [skill_discovery.py](../hacks/skill_discovery.py) checks enabled names and exact paths. See [skill locations](skills.md#runtime-reviewers). |
 | CLI output | [Compare both runners](specs/SPEC.md#review-output) before choosing a parser. |
 | Static and interactive HTML | [use_skills_html_highlighted.py](../hacks/use_skills_html_highlighted.py) renders reports and also has a separate runner. Excerpts read the current checkout, which may differ from the reviewed revision. |

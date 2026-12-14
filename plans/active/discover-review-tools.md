@@ -57,8 +57,8 @@ a change when the evidence supports it.
 
 ## Work
 
-- [ ] **1. Can the result stand alone?** Start with the shared
-  [review contract](../../hacks/review_contract.py). Round-trip an empty
+- [x] **1. Can the result stand alone?** Start with the shared
+  [review contract](../../src/exp_codex_app_server/review_contract.py). Round-trip an empty
   review and a finding attributed to two lenses through JSON. Check nullable
   fields, locations and attribution. Reject malformed input and a session
   passed as a result. Repeat after moving the model into the existing
@@ -131,16 +131,47 @@ a change when the evidence supports it.
 Planning baseline at `fb62a08`. Inspection found an SDK-independent model,
 a [renderer](../../hacks/use_skills_html_highlighted.py) that reads the
 current checkout and a [web app](../../hacks/interactive_review_fastapi.py)
-that interrupts turns directly. No experiments have run under this plan.
+that interrupts turns directly.
 
 For each step record the checked revision or local changes, inputs, checks,
 observations, gaps and decision here. Start with the [local suite](../../AGENTS.md#check-a-change)
 and add focused checks. Distinguish stub results from live Codex and browser
 evidence.
 
+### Step 1 — standalone result
+
+**The result stands alone as data. It cannot identify the reviewed bytes.**
+The [five contract tests](../../hacks/test_review_contract.py) passed against
+both the original model at `486e4ac` and the local extraction. Empty and
+two-lens results preserved attribution, nulls, paths, sides and line ranges.
+Malformed input, a missing required nullable field and a session failed
+validation.
+
+The model moved unchanged into the package. The generated schema matched
+before and after. All nine local tests passed. Both JSON commands retained
+their output shapes with a stub reviewer. The operation, renderer and web
+app imported the same class. An isolated Python process loaded the built
+wheel and serialised a result with Codex, FastAPI, Uvicorn and Pygments
+imports blocked. No live Codex or browser checks ran.
+
+In a temporary Git repository, we committed a file, edited it and saved the
+edited bytes with `git hash-object -w`. The transient and pinned heads had
+identical location JSON. After deleting the file, the commit and saved blob
+still yielded the respective bytes. Whole-file SHA-256 detected an insertion
+above the finding and an unrelated append that left the line unchanged.
+A digest can check available content but cannot recover it. A Git blob
+also needs to be retained for future use.
+
+**Recommendation.** Keep the extraction. Treat comparison side and source
+stability independently. Leave the encoding open until the two consumers
+show what evidence they need. Existing locations alone cannot verify excerpts.
+
+**Delegation.** Luna High produced the fixtures and independently explored
+source identity. A fresh Luna review identified gaps in nullable field
+coverage. We added those cases and checked the complete round trip.
+
 ## Next action
 
-When implementation is requested, start step 1 with an empty review and a
-two-lens finding spanning a committed base and an edited working file.
-Record which distinctions survive a JSON round trip through the current
-model before moving code.
+Paused at the step 1 checkpoint. Await developer approval before step 2.
+If approved, start with the saved two-lens fixture and test what both
+renderers can show without access to the checkout.

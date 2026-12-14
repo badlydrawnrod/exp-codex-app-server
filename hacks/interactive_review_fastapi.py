@@ -17,12 +17,13 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from exp_codex_app_server.review_contract import ReviewResult
+
 HACKS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = HACKS_DIR.parent
 
-# Add the experiment directory so the server can import its contract and renderer.
+# Add the experiment directory so the server can import the review operation and renderer.
 sys.path.insert(0, str(HACKS_DIR))
-from review_contract import ReviewResult  # noqa: E402
 from use_skills_html_highlighted import (  # noqa: E402
     render_report,
 )
