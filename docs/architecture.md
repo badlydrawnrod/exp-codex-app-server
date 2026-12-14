@@ -7,21 +7,22 @@ A reviewer can produce findings without knowing who will consume them.
 A consumer can interpret them without knowing how to run the reviewer.
 See the [Repo OS philosophy](philosophy.md) and [current behaviour](specs/SPEC.md).
 
-Build a small Python library with a provider-independent core. Save a
-self-describing, versioned review session by default, even for one run.
-Preserve the request, reviewer, run outcomes and known source evidence.
-Keep a successful `ReviewResult` available for explicit extraction;
-extracting it loses the request and failures in other runs.
+Build a small Python library with a provider-independent core. Construct a
+self-describing, versioned review session for every run, even a single run.
+Write JSON by default; when requested, render Markdown or standalone HTML
+directly from that session. Preserve the request, reviewer, run outcomes and
+known source evidence. Keep a successful `ReviewResult` available for explicit
+extraction; extracting it loses the request and failures in other runs.
 
 **Architectural test.** Can a person or program with only the saved review
 tell what was requested, what was examined, what was observed and what
 remains uncertain?
 
 The [two JSON commands](specs/SPEC.md#review-output) still have distinct
-outputs and do not produce the richer saved artefact. The immediate direction
-is an end-to-end path that runs a review, saves its request and outcomes,
-then lets independent consumers select and present it. The format and
-migration remain open.
+outputs and do not produce the richer session. The immediate direction is an
+end-to-end path that records request and outcomes, then emits JSON or renders
+a report directly. Saved JSON can be consumed independently later. The format
+and migration remain open.
 
 ## Review vocabulary
 
@@ -114,7 +115,7 @@ their own models, prompts and execution paths.
 | Session outcomes | [review_session.py](../src/exp_codex_app_server/review_session.py) validates the session and individual run outcomes. |
 | Saved intent and sources | [review_artifact.py](../hacks/review_artifact.py) prototypes a session with declared intent and run-scoped captures. The review commands do not yet produce it. |
 | Independent selection | [select_findings.py](../hacks/select_findings.py) prototypes a selection; [propose_fixes.py](../hacks/propose_fixes.py) consumes it and restates recommendations without generating patches. |
-| CLI output | [Compare both runners](specs/SPEC.md#review-output) before choosing a parser. |
+| CLI output | The [proposed CLI contract](specs/cli.md) separates review JSON from offline rendering. [Compare both current runners](specs/SPEC.md#review-output) before choosing a parser. |
 | Offline reports | [render_review.py](../hacks/render_review.py) validates one result or session. [report_view.py](../src/exp_codex_app_server/report_view.py) selects findings for [Markdown](../src/exp_codex_app_server/markdown_report.py) or [HTML](../src/exp_codex_app_server/html_report.py). For a single result both accept a [source resolver](../src/exp_codex_app_server/review_source.py). |
 | HTML for live reviews | [use_skills_html_highlighted.py](../hacks/use_skills_html_highlighted.py) renders reports and also has a separate runner. Excerpts read the current checkout, which may differ from the reviewed revision. |
 | Web sessions and cancellation | [interactive_review_fastapi.py](../hacks/interactive_review_fastapi.py) owns the task, queue, cleanup and Datastar patches. See [lifecycle tests](../hacks/test_interactive_review_fastapi.py). |

@@ -26,6 +26,11 @@ A successful review may have zero findings. In separate mode, a consumer
 can still use successful runs when another fails. Check both the exit code
 and the session status before treating coverage as complete.
 
+**Proposed CLI contract.** The [review CLI spec](cli.md) describes JSON as
+`run`'s default output, direct Markdown or HTML rendering from `run`, and
+offline rendering of saved JSON with `render`. The current commands below
+remain separate experiments and do not yet share that artifact.
+
 ### Substituting a reviewer
 
 **Experiment.** The single-result command defaults to `--engine codex`.
