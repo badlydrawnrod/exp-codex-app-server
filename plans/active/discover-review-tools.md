@@ -1,7 +1,7 @@
 # Discover the review application incrementally
 
-**Paused after experiment 7.** Wait for explicit developer approval before
-starting experiment 8.
+**Paused after experiment 8.** Wait for explicit developer approval before
+starting experiment 9.
 
 ## Objective
 
@@ -159,7 +159,7 @@ examples across experiments so we can see where meaning is lost.
   can establish, which need reviewer support and what older files lack.
   Decide what must travel before committing to a versioned format.
 
-- [ ] **8. Can an independent tool propose fixes from a selection?**
+- [x] **8. Can an independent tool propose fixes from a selection?**
   Select findings by severity from a saved session. Pass the selection
   as JSON to a separate program that produces inspectable proposals.
   Give it no access to reviewer internals, report text or the conversation.
@@ -471,5 +471,60 @@ We added the reloaded report matrix and single-run test. A fresh Luna review
 identified the association flaws above. Terra orchestrated this step, although
 the plan specifies Astra. The combined wrapper was checked separately by Luna.
 
-**Next action.** Paused at checkpoint 7. Await explicit approval before
-experiment 8.
+### Step 8 — independent proposals
+
+The developer requested experiment 8 after experiment 7 was committed as
+`0de0d8d`. The experimental [selector](../../hacks/select_findings.py) reads
+the step 7 artefact and writes a severity selection as JSON. The separate
+[proposal program](../../hacks/propose_fixes.py) uses that selection and
+only the source paths explicitly supplied by its caller. For example:
+
+```sh
+uv run --locked python hacks/select_findings.py review.json --severity high > selection.json
+python3 hacks/propose_fixes.py selection.json --source src/example.py=/trusted/path/example.py > proposals.json
+```
+
+The source argument is optional and compares the supplied bytes with a saved
+capture. Neither command changes the target. These formats and commands are
+prototypes, not the production review commands or a lasting contract.
+
+**Findings.** The selection retains request, run outcomes, counts, finding
+attribution and per-location capture evidence. References include the session,
+run and original finding position plus a content fingerprint and occurrence
+number. Distinct findings with the same title can be traced even when their
+display order changes. Position and occurrence depend on the saved artefact;
+they are not durable identities across edits. Identical duplicate observations
+have no intrinsic identity distinguishing them. JSON is editable and these
+references do not authenticate its provenance.
+
+The independent consumer distinguishes empty success, no severity matches,
+partial coverage and total failure. It can compare explicitly supplied source
+bytes with a saved digest and explain changed, missing or unverified evidence.
+A matching digest does not prove what the reviewer examined. The consumer
+restates the finding's recommendation as an inspectable proposal, with no
+code patch: it cannot infer a concrete fix from the selection alone. Applying
+changes and merging findings remain outside this experiment.
+
+**Checks.** All 71 local tests passed. The [pipeline tests](../../hacks/test_proposal_pipeline.py)
+save and reload controlled artefacts and run both commands in separate
+processes. They exercise duplicate titles and reordered findings, coverage
+outcomes, absent captures and a file changed after capture. The changed file's
+hash was the same before and after the commands, and the saved excerpt remained
+visible. The proposal consumer uses only Python's standard library. No live
+Codex review ran.
+
+**Recommendation.** Preserve selection criteria, original coverage and
+per-run finding and source references across the program boundary. Keep the
+selection separate from presentation. Do not adopt these experimental IDs
+or JSON formats as durable contracts yet. A useful next proposal experiment
+would need an explicitly chosen means of generating concrete changes and a
+way to assess them; this experiment does not establish either.
+
+**Delegation.** Luna High implemented the selector and standalone consumer;
+a fresh Luna agent reviewed them and checked the subprocess pipeline. Review
+and integration exposed the need to distinguish empty success from no matches,
+to explain absent source captures and to carry evidence on abstention. Terra
+orchestrated this step, although the plan specifies Astra.
+
+**Next action.** Paused at checkpoint 8. Await explicit approval before
+experiment 9.
