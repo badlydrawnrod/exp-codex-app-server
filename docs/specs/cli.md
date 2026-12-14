@@ -2,8 +2,8 @@
 
 **Status: Proposed.** The CLI should make review output usable by people and
 other programs. This records the requested JSON, Markdown and HTML outputs;
-it does not authorize implementation. The executable name, artifact schema
-and cancellation behavior remain open.
+it does not authorize implementation. The executable name and artifact schema
+remain open.
 
 ## Run once, use later
 
@@ -111,6 +111,10 @@ Proposed exit behavior:
 | `render` has unreadable input or an invalid artifact | nonzero | Diagnostic on stderr; no report |
 | `render` successfully renders a valid artifact, including partial or failed review | 0 | The requested complete report |
 
-Before implementation, settle the saved cancellation outcome and artifact
-version policy. Source lookup must remain explicit and run-scoped, as in the
+Stopping `run` stops the process as it would any small CLI utility. No saved
+cancelled-run outcome is required, and an interrupted invocation may not
+produce a complete result.
+
+Before implementation, settle the artifact version policy. Source lookup
+must remain explicit and run-scoped, as in the
 [source identity guidance](../architecture.md#identifying-the-reviewed-source).
