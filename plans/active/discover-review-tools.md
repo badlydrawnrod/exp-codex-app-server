@@ -1,0 +1,146 @@
+# Discover the review application incrementally
+
+## Objective
+
+A developer can save a review once. Another person or program can inspect,
+filter and present it later without Codex or the original conversation.
+A caller can change how the review runs without rewriting those consumers.
+Readers can tell what source was reviewed. Never silently present different
+code as evidence for a finding.
+
+## Scope
+
+Follow the [agreed boundaries and working vocabulary](../../docs/architecture.md).
+Preserve the [two JSON outputs and interactive lifecycle](../../docs/specs/SPEC.md).
+Keep reviews read-only. Leave unrelated experiments in `hacks/` alone.
+
+These are proposed experiments. A failed hypothesis can answer a question.
+An untested assumption leaves it open.
+Follow the [specification rules](../../docs/engineering.md#specifications)
+before introducing a lasting contract.
+
+## Execution strategy
+
+Use these starting assignments for this plan.
+
+| Model | Reasoning | Responsibility |
+| --- | --- | --- |
+| GPT-6.3 Astra | High | Orchestrate the experiment, assess architectural trade-offs and independently verify the evidence. |
+| GPT-6 Luna | High | Default for bounded implementation, investigation, tests and focused reviews. |
+| GPT-6.1 Terra | Medium | Assist with integration, visual verification and tasks where Luna needs support. |
+
+Give each agent a bounded task and an observable acceptance check. Run
+independent tasks in parallel only within the current experiment. Use a
+fresh context for independent reviews.
+
+## Experimental checkpoints
+
+Work on one numbered experiment at a time. At each checkpoint, the
+orchestrator records the evidence below and reports to the developer.
+
+- What did we expect, what happened and what surprised us?
+- What changed, how did we verify it and what remains uncertain?
+- What should we retain, revise or discard? How does that affect the
+  architecture and the remaining experiments?
+
+**Pause and wait for explicit developer approval before starting the next
+experiment.** Record the decision and update the next action so a fresh
+agent can tell where to resume.
+
+## Evaluating the Repo OS
+
+Can an agent complete a bounded task using the repository and the task
+description alone? Record significant interventions, retries and rework
+alongside the experiment's evidence. Consider whether the difficulty came
+from the model, the assignment, the guidance or the architecture. Suggest
+a change when the evidence supports it.
+
+## Work
+
+- [ ] **1. Can the result stand alone?** Start with the shared
+  [review contract](../../hacks/review_contract.py). Round-trip an empty
+  review and a finding attributed to two lenses through JSON. Check nullable
+  fields, locations and attribution. Reject malformed input and a session
+  passed as a result. Repeat after moving the model into the existing
+  [Python package](../../src/exp_codex_app_server/). Check that callers
+  share one definition and that importing it needs no SDK or web imports.
+  Record what the current shape can express before proposing schema changes.
+
+  Compare a **pinned** location (an immutable commit or saved snapshot)
+  with a **transient** location (a working file valid only while its content
+  matches what was reviewed). Try a pinned base and transient head, then
+  pin the same uncommitted head by saving a snapshot. Check that comparison
+  side and stability vary independently. Try a whole-file hash to detect
+  changes. A hash alone cannot recover missing source. Keep the encoding open.
+
+- [ ] **2. Can two consumers use the same saved review?** Render the same
+  file as Markdown and navigable standalone HTML without starting Codex.
+  Open the HTML offline and follow a finding link. Compare both reports
+  with the fixture, including attribution and evidence. Separate the
+  location (where), the saved excerpt (what was seen) and resolution
+  (can we retrieve and verify the source now?). Test both reports against
+  the same cases.
+
+  | Change after review | Expected resolution |
+  | --- | --- |
+  | Leave the working file unchanged | Both locations resolve to their respective reviewed lines. |
+  | Insert a line above the finding | The transient location is stale. The available pinned snapshot still resolves to the original lines. |
+  | Delete the working file | The transient source is unavailable. An accessible snapshot still resolves. |
+  | Make the pinned snapshot inaccessible while the working file exists | The pinned source is unavailable. Never substitute the working file. |
+
+  Repeat with and without a saved excerpt. For stale or unavailable source,
+  show the status and only display evidence captured at review time. Decide
+  what needs to travel with the result before designing a versioned format.
+
+- [ ] **3. What must a caller know to run a review?** Trace one request from
+  [the JSON CLI](../../hacks/review_json.py) through
+  [the operation](../../hacks/review_operation.py). Separate the core's
+  request and reviewer contract from Codex skill discovery, prompting and
+  turn handling. Exercise a successful response and an invalid one with
+  controlled inputs. Check that only validated results reach stdout and
+  that failure remains distinguishable from zero findings. Record any
+  provider details the caller still needs.
+
+- [ ] **4. Can a second reviewer replace Codex?** Supply a deterministic
+  reviewer for the same operation. Run the same caller and renderers with
+  each implementation. Compare behaviour on success and failure, without
+  requiring identical findings. If switching requires a provider check in
+  a consumer, revisit step 3. Keep the smallest interface both need.
+
+- [ ] **5. Can callers observe and cancel without knowing about turns?**
+  Run a controlled review with and without a progress observer. Compare
+  final results. Cancel before the first event and during work. Exercise
+  disconnect and restart using the [web lifecycle tests](../../hacks/test_interactive_review_fastapi.py).
+  Check cleanup, absence of a successful result on cancellation and that
+  only the adapter interrupts Codex. Identify which events consumers need
+  and which traces can stay provider-specific.
+
+- [ ] **6. Can we compose without losing meaning?** Use Grug and Skeptic
+  together and separately in the [session runner](../../hacks/review_threads_json.py).
+  Compare one shared run with two independent runs. Force one independent
+  run to fail. Filter successful findings by severity and present them
+  through the step 2 renderers. Check that a reader can tell who contributed,
+  which run failed and whether a filter removed all findings. If a bare
+  result loses coverage information, preserve session context and record
+  the limitation before choosing a merge contract.
+
+- [ ] Compare the outcomes with the objective and [close the plan](../README.md#maintain-and-close-the-plan).
+
+## Evidence
+
+Planning baseline at `fb62a08`. Inspection found an SDK-independent model,
+a [renderer](../../hacks/use_skills_html_highlighted.py) that reads the
+current checkout and a [web app](../../hacks/interactive_review_fastapi.py)
+that interrupts turns directly. No experiments have run under this plan.
+
+For each step record the checked revision or local changes, inputs, checks,
+observations, gaps and decision here. Start with the [local suite](../../AGENTS.md#check-a-change)
+and add focused checks. Distinguish stub results from live Codex and browser
+evidence.
+
+## Next action
+
+When implementation is requested, start step 1 with an empty review and a
+two-lens finding spanning a committed base and an edited working file.
+Record which distinctions survive a JSON round trip through the current
+model before moving code.
