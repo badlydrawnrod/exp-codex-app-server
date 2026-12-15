@@ -11,8 +11,8 @@ The CLI has two responsibilities:
 
 | Command | Responsibility |
 | --- | --- |
-| `review run TARGET --reviewer REVIEWER [--reviewer REVIEWER ...] [--runner RUNNER] [--strategy RUNNER:STRATEGY ...] [--format FORMAT]` | Run the requested review and write its selected output to stdout. `STRATEGY` is `independent`, `sequential` or `joint`; `FORMAT` is `json` (default), `markdown` or `html`. Progress and diagnostics go to stderr. |
-| `review render INPUT --format FORMAT` | Validate a saved artifact and write a Markdown or HTML report to stdout without invoking a review runner. `INPUT` may be a file or `-` for stdin. |
+| `review run TARGET --reviewer REVIEWER [--reviewer REVIEWER ...] [--runner RUNNER] [--strategy RUNNER:STRATEGY ...] [--option OPTION ...] [--format FORMAT] [--severity SEVERITY]` | Run the requested review and write its selected output to stdout. `STRATEGY` is `independent`, `sequential` or `joint`; `FORMAT` is `json` (default), `markdown` or `html`. `--severity` applies to Markdown or HTML output only. Progress and diagnostics go to stderr. |
+| `review render INPUT --format FORMAT [--severity SEVERITY]` | Validate a saved artifact and write a Markdown or HTML report to stdout without invoking a review runner. `INPUT` may be a file or `-` for stdin. |
 
 Examples, using `review` as a placeholder executable name:
 
@@ -24,10 +24,15 @@ review run ./repository --reviewer grug --reviewer skeptic \
 review run ./repository --reviewer grug --reviewer skeptic \
   --runner codex --strategy codex:independent --format html > review.html
 review run ./repository --reviewer pyproject > pyproject-review.json
+review run ./repository --reviewer grug --runner codex \
+  --option codex:guidance="Focus on public API risks" \
+  --format markdown --severity high > high-findings.md
 review run ./repository --reviewer clang-tidy:bugprone --reviewer clang-tidy:performance \
   --reviewer codex:grug --reviewer codex:architect \
-  --strategy clang-tidy:independent --strategy codex:joint > mixed-review.json
-review render review.json --format markdown > review.md
+  --strategy clang-tidy:independent --strategy codex:joint \
+  --option clang-tidy:checks="bugprone-*" \
+  --option codex:guidance="Focus on memory safety" > mixed-review.json
+review render review.json --format markdown --severity high > review.md
 review render review.json --format html > review.html
 ```
 
@@ -40,10 +45,8 @@ CLI captures source excerpts and known source identity into the artifact.
 `render` uses those saved excerpts and does not read source paths from the
 artifact or access the filesystem for source context.
 
-`run` accepts a target, scope, one or more reviewers, and optional guidance.
-A target is positional. The syntax for scope and guidance is not yet settled;
-in particular, do not assume one invocation-wide `--guidance` value applies
-to every reviewer or runner.
+`run` accepts a target, one or more reviewers, runner options and optional
+report filters. A target is positional.
 A reviewer defines what to examine and how to examine it. A review runner
 executes a reviewer using an appropriate mechanism. A reviewer may require a
 runner or declare which runners are compatible with it. `--reviewer` may be
@@ -91,8 +94,21 @@ starting any run. A review runner is an execution mechanism, not a review
 definition; a strategy controls grouping, order and failure behavior within
 one runner group, not which reviewers were requested.
 
+`--option OPTION` may be repeated. An option is written as `NAME=VALUE` for
+an unqualified option or `RUNNER:NAME=VALUE` for an option scoped to one
+runner; split at the first `=` so the value may contain `=`. An unqualified
+option applies to every selected runner; fail before
+starting runs if any selected runner does not support it. A runner-qualified
+option applies only to that runner's group. Reject options naming an
+unselected runner, unknown options and invalid values before starting runs.
+For example, Codex guidance is supplied as
+`--option codex:guidance="Focus on public API risks"`; a clang-tidy check
+selection can be supplied as `--option clang-tidy:checks="bugprone-*"`.
+Runner option names and values are interpreted by the named runner.
+
 The session records the ordered reviewer request, resolved runner for each
-reviewer, strategy for each runner group and any shared execution context.
+reviewer, strategy for each runner group, runner options and any shared
+execution context.
 Findings from different runs remain separate and attributed; the command does
 not silently merge or deduplicate them. Even for one run, the session is
 complete; extracting a bare result is an explicit consumer choice that loses
@@ -105,8 +121,9 @@ A valid result with zero findings is successful.
 output. JSON is the versioned interchange artifact. Markdown and HTML are
 deterministic presentations of that same session, not separate review runs.
 `render` accepts the saved JSON artifact and uses the same Markdown and HTML
-renderers. Selectors such as exact severity apply the same way to direct and
-offline rendering.
+renderers. Exact severity filters apply the same way to direct and offline
+Markdown or HTML rendering. JSON always contains the full session and is not
+filtered by `--severity`.
 
 ### JSON
 
@@ -173,13 +190,14 @@ treat either as HTML or executable content.
 
 ## Filtering and outcomes
 
-`run` and `render` may select an exact severity when producing Markdown or
-HTML. Filtering affects findings only; keep run outcomes, failures, original
+`--severity SEVERITY` selects findings with that exact severity when producing
+Markdown or HTML with either `run` or `render`. It is invalid with JSON output.
+Filtering affects findings only; keep run outcomes, failures, original
 summaries and original finding counts visible. Distinguish a successful empty
 result, a filter with no matches and an incomplete or failed review. Rendering
 a valid partial or failed artifact succeeds as a rendering operation;
-consumers inspect the saved review status to assess coverage. The CLI option
-syntax for selecting severity remains open.
+consumers inspect the saved review status to assess coverage. Severity values
+are those recorded by the finding schema.
 
 Proposed exit behavior:
 
