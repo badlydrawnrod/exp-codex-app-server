@@ -11,8 +11,10 @@ The CLI has two responsibilities:
 
 | Command | Responsibility |
 | --- | --- |
-| `review run TARGET --reviewer REVIEWER [--reviewer REVIEWER ...] [--path PATH ...] [--changes] [--branch [--base REF]] [--base REF --head REF] [--pr PR] [--runner RUNNER] [--strategy RUNNER:STRATEGY ...] [--option OPTION ...] [--format FORMAT] [--severity SEVERITY]` | Run the requested review and write its selected output to stdout. `STRATEGY` is `independent`, `sequential` or `joint`; `FORMAT` is `json` (default), `markdown` or `html`. `--severity` applies to Markdown or HTML output only. Progress and diagnostics go to stderr. |
-| `review render INPUT --format FORMAT [--severity SEVERITY]` | Validate a saved artifact and write a Markdown or HTML report to stdout without invoking a review runner. `INPUT` may be a file or `-` for stdin. |
+| `review run TARGET --reviewer REVIEWER [OPTIONS]` | Run the requested review and write its selected output to stdout. Progress and diagnostics go to stderr. |
+| `review render INPUT --format FORMAT [OPTIONS]` | Validate a saved artifact and write a Markdown or HTML report to stdout without invoking a review runner. `INPUT` may be a file or `-` for stdin. |
+
+The supported options are described below.
 
 The CLI is primarily for reviewing a local repository selected by the caller.
 `TARGET` names the repository to inspect; it may be a different checkout from
@@ -24,6 +26,7 @@ distribution and executable names remain open.
 Examples, using `review` as a placeholder executable name:
 
 ```sh
+review run ./repository --reviewer grug
 review run ./repository --reviewer grug --reviewer skeptic \
   --runner codex --strategy codex:independent > review.json
 review run ./repository --reviewer grug --reviewer skeptic \
