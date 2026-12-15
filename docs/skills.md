@@ -5,8 +5,8 @@ instructions directly.
 
 | Workflow | Use it to |
 | --- | --- |
-| [Skeptic](../agents/skills/skeptic-review/SKILL.md) | Test assumptions before substantial planning or challenge the evidence for a result. |
-| [Grug](../agents/skills/grug-review/SKILL.md) | Identify unnecessary complexity and maintenance costs. |
+| [Skeptic](../.agents/skills/skeptic-review/SKILL.md) | Test assumptions before substantial planning or challenge the evidence for a result. |
+| [Grug](../.agents/skills/grug-review/SKILL.md) | Identify unnecessary complexity and maintenance costs. |
 | [API review](../.agents/skills/api-review/SKILL.md) | Try an interface from a caller's perspective, including composition and failure cases. |
 | [Architecture review](../.agents/skills/architect-review/SKILL.md) | Check established responsibilities and dependencies against the [architecture](architecture.md). |
 | [Mechanical enforcement](../.agents/skills/mechanical-enforcement/SKILL.md) | Protect an agreed property with a proportionate automated check. |
@@ -17,7 +17,7 @@ instructions directly.
 The review experiments implement [review lenses](architecture.md#review-vocabulary)
 by loading selected skills from
 [`hacks/skills/`](../hacks/skills/) by exact path. Grug and Skeptic already
-live there and can also be read directly by contributors. The four workflows
+live there and can also be read directly by contributors. The workflows
 under `.agents/skills/` are for contributors. Adding one there does not add a
 reviewer to the CLI or web app. See the [review commands](../README.md#review-a-repository-with-bundled-skills)
 for runtime selection.
