@@ -13,6 +13,7 @@ overlapping work, check `plans/active/` if present.
 | Prepare a PR | [Draft from the actual diff and evidence](.agents/skills/prepare-pr/SKILL.md). |
 | Write documentation | [Update the owning document](docs/engineering.md#writing-for-people-and-agents). |
 | Plan or resume work | Follow the [plan guide](plans/README.md). Check [closure](plans/README.md#maintain-and-close-the-plan) before claiming completion or preparing the final PR. |
+| Consolidate experiments | [Consolidate proven experiments](docs/engineering.md#considate-proven-experiments). |
 
 For layout, dependency or shared behaviour changes, check the
 [architecture](docs/architecture.md) first. Keep validated results separate

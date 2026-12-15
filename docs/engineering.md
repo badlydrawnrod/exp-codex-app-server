@@ -90,3 +90,20 @@ Include relevant untracked or ignored inputs. Keep inputs stable. Before
 reusing evidence, compare code, configuration, dependencies, fixtures and
 criteria. Rerun affected checks when uncertain. Leave unverified checkpoints
 open and continue independent work.
+
+## Consolidate proven experiments
+
+Experiments reduce uncertainty. Consolidation turns the knowledge gained from experiments into a coherent implementation.
+
+When consolidating:
+
+- Treat existing experiments and their results as engineering evidence.
+- Start from accepted architectural decisions and current behaviour.
+- Identify proven capabilities, shared responsibilities and remaining material uncertainties.
+- Use Skeptic to challenge assumptions, Grug to challenge unnecessary complexity, and Architect or API review to examine consequential boundaries.
+- Prefer a small, working end-to-end implementation over a comprehensive design.
+- Propose further experiments only when their results could materially change an outstanding engineering decision.
+- Defer questions that do not obstruct the current outcome.
+- Protect established contracts and boundaries with proportionate mechanical checks.
+
+Do not confuse an unresolved design question with an implementation blocker.
