@@ -11,8 +11,15 @@ The CLI has two responsibilities:
 
 | Command | Responsibility |
 | --- | --- |
-| `review run TARGET --reviewer REVIEWER [--reviewer REVIEWER ...] [--runner RUNNER] [--strategy RUNNER:STRATEGY ...] [--option OPTION ...] [--format FORMAT] [--severity SEVERITY]` | Run the requested review and write its selected output to stdout. `STRATEGY` is `independent`, `sequential` or `joint`; `FORMAT` is `json` (default), `markdown` or `html`. `--severity` applies to Markdown or HTML output only. Progress and diagnostics go to stderr. |
+| `review run TARGET --reviewer REVIEWER [--reviewer REVIEWER ...] [--path PATH ...] [--changes] [--branch [--base REF]] [--base REF --head REF] [--pr PR] [--runner RUNNER] [--strategy RUNNER:STRATEGY ...] [--option OPTION ...] [--format FORMAT] [--severity SEVERITY]` | Run the requested review and write its selected output to stdout. `STRATEGY` is `independent`, `sequential` or `joint`; `FORMAT` is `json` (default), `markdown` or `html`. `--severity` applies to Markdown or HTML output only. Progress and diagnostics go to stderr. |
 | `review render INPUT --format FORMAT [--severity SEVERITY]` | Validate a saved artifact and write a Markdown or HTML report to stdout without invoking a review runner. `INPUT` may be a file or `-` for stdin. |
+
+The CLI is primarily for reviewing a local repository selected by the caller.
+`TARGET` names the repository to inspect; it may be a different checkout from
+the one containing or installing the CLI. Resolve a relative `TARGET` from
+the process's current working directory; `.` means that directory. The CLI
+does not infer the review target from its installation location. The
+distribution and executable names remain open.
 
 Examples, using `review` as a placeholder executable name:
 
@@ -24,6 +31,13 @@ review run ./repository --reviewer grug --reviewer skeptic \
 review run ./repository --reviewer grug --reviewer skeptic \
   --runner codex --strategy codex:independent --format html > review.html
 review run ./repository --reviewer pyproject > pyproject-review.json
+review run ./repository --reviewer grug --path src/ --path docs/architecture.md
+review run ./repository --reviewer grug --changes
+review run ./repository --reviewer grug --branch
+review run ./repository --reviewer grug --branch --changes
+review run ./repository --reviewer grug --base main --head feature
+review run ./repository --reviewer grug --pr 42
+uvx --from REVIEW_DISTRIBUTION REVIEW_EXECUTABLE run /work/other-repo --reviewer grug
 review run ./repository --reviewer grug --runner codex \
   --option codex:guidance="Focus on public API risks" \
   --format markdown --severity high > high-findings.md
@@ -36,6 +50,10 @@ review render review.json --format markdown --severity high > review.md
 review render review.json --format html > review.html
 ```
 
+The `uvx` example uses placeholders for the not-yet-selected distribution and
+executable names. It shows that the CLI can be launched ephemerally and
+directed at a separate local checkout.
+
 `run` defaults to JSON. With `--format markdown` or `--format html`, it renders
 the just-completed review directly through the same report path used by
 `render`. It writes only the selected format; choosing a report does not also
@@ -45,8 +63,37 @@ CLI captures source excerpts and known source identity into the artifact.
 `render` uses those saved excerpts and does not read source paths from the
 artifact or access the filesystem for source context.
 
-`run` accepts a target, one or more reviewers, runner options and optional
-report filters. A target is positional.
+`run` accepts a repository target, a review scope, one or more reviewers,
+runner options and optional report filters. The target is positional. With no
+scope selector, the scope is the whole target repository. `--path PATH` may be
+repeated to limit the scope to the named files and directories. Paths are
+relative to the target and use `/` separators; repeated paths include all
+named files and directories. Reject absolute paths, drive or UNC prefixes,
+backslashes, and empty, `.` or `..` components. Resolve each path and ensure
+it remains within the target, including symlink targets.
+
+Scope selectors are:
+
+| Selector | Meaning |
+| --- | --- |
+| No selector | Review the whole repository. |
+| `--path PATH` | Review only the selected files and directories. May be combined with another scope selector to narrow it. |
+| `--changes` | Review staged, unstaged and relevant untracked local changes relative to `HEAD`. |
+| `--branch` | Review committed changes on the current branch relative to its known base. Excludes local uncommitted changes. Resolve the base from a uniquely associated PR when available, otherwise from the repository's configured default branch. `--base REF` overrides the resolved base. |
+| `--branch --changes` | Review committed changes on the current branch and local staged, unstaged and relevant untracked changes. |
+| `--base REF --head REF` | Review committed changes on the head ref since its merge base with the base ref. Both refs are required. |
+| `--pr PR` | Review the changes for the identified pull request, using its base and head from the configured hosting provider. |
+
+`--changes`, `--branch`, an explicit `--base`/`--head` comparison and `--pr`
+select different source scopes and cannot otherwise be combined. `--path` can
+narrow any of them. `--changes` may be combined with `--branch` as shown above.
+If a branch base, ref, or pull request cannot be resolved, fail before
+starting review runs with a diagnostic suggesting an explicit selector; do
+not silently broaden the scope to the whole repository. The configured
+hosting provider and default branch are determined from repository
+configuration. The request and the resolved refs, provider and PR identity
+are recorded in the session so consumers can tell what was examined.
+
 A reviewer defines what to examine and how to examine it. A review runner
 executes a reviewer using an appropriate mechanism. A reviewer may require a
 runner or declare which runners are compatible with it. `--reviewer` may be
@@ -106,8 +153,10 @@ For example, Codex guidance is supplied as
 selection can be supplied as `--option clang-tidy:checks="bugprone-*"`.
 Runner option names and values are interpreted by the named runner.
 
-The session records the ordered reviewer request, resolved runner for each
-reviewer, strategy for each runner group, runner options and any shared
+The session records the target and requested scope, including paths, branch
+or PR selector, plus the resolved base/head refs or PR identity when
+applicable. It also records the ordered reviewer request, resolved runner for
+each reviewer, strategy for each runner group, runner options and any shared
 execution context.
 Findings from different runs remain separate and attributed; the command does
 not silently merge or deduplicate them. Even for one run, the session is
@@ -130,7 +179,8 @@ filtered by `--severity`.
 When JSON is selected, the artifact is self-describing and versioned, and
 preserves enough context to understand what was requested, which runs
 completed or failed, and what each successful run returned. It includes the
-review target and finding locations. Each location includes a bounded source
+review target, requested scope and its resolved source references, and finding
+locations. Each location includes a bounded source
 excerpt when its source can be read, plus the identity of the captured source
 when known. Record whether that source is known to match what the runner
 examined. Keep the excerpt and identity with that location and run. Mark

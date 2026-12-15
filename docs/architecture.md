@@ -35,6 +35,7 @@ The names are provisional. Only some have corresponding Python types today.
 | Reviewer | A review definition that specifies what to examine and how to examine it. Examples include Grug, Skeptic, a TOML check, or the `bugprone` check. |
 | Review runner | The mechanism that executes reviewers. Examples include Codex and `clang-tidy`. A runner declares compatible reviewers, supported strategies and a default strategy. |
 | Review strategy | Determines how reviewers assigned to one runner are grouped and applied, for example independently, sequentially or together. |
+| Review scope | The part of a target to examine, such as the whole repository, selected paths, local changes, committed branch changes, a base/head comparison or a pull request. |
 | Review request | The target, scope, selected reviewers, runner choices or resolution policy, per-runner strategies and guidance. |
 | Review run | One execution attempt by a review runner for one or more reviewers. It may succeed, fail or be cancelled. |
 | Review result (`ReviewResult`) | The validated outcome of a successful review run, including summaries and findings attributed to reviewers. Zero findings is a valid result. |
@@ -64,10 +65,12 @@ on both sides of a review.
 
 - **Driving API.** CLI, web and Python callers choose reviewers, resolve
   compatible runners, group reviewers by runner and apply a strategy to each
-  group through shared operations. The core
-  runs one review or groups runs into a session and accounts for their
-  outcomes. Grouping currently lives in the
-  [session CLI](../hacks/review_threads_json.py).
+  group through shared operations. The CLI is primarily for reviewing a
+  caller-selected local checkout, which may be separate from where the CLI
+  package is installed or invoked. The target is explicit request data; the
+  core does not infer it from the package location. The core runs one review
+  or groups runs into a session and accounts for their outcomes. Grouping
+  currently lives in the [session CLI](../hacks/review_threads_json.py).
 - **Driven API.** The core calls a review runner through an async callable.
   Each runner declares which reviewers it can execute, which strategies it
   supports and its default strategy. A reviewer may require a runner;
@@ -82,8 +85,8 @@ on both sides of a review.
   between programs. Keep progress off stdout. Separate the reviewer
   definitions and runner output schema from the format we save. The runner
   supplies observations. The application records the request and execution
-  facts it can establish, including which reviewers ran and which runner
-  executed them.
+  facts it can establish, including the requested scope and its resolved
+  source references, which reviewers ran and which runner executed them.
 - **Selection.** Let tools select findings independently of rendering.
   Preserve criteria, run boundaries, attribution, failures and original counts.
   References must trace findings and evidence back to their run. A finding
@@ -111,6 +114,7 @@ and compatibility checks as the format evolves.
 The experiments support the boundaries above; their artefacts and identifiers
 are prototypes. Open questions include the JSON format and compatibility
 policy, durable finding identity, source capture and snapshot retrieval,
+resolution of hosting providers and default branch references for scopes,
 cancellation in saved sessions, and how to generate and assess concrete changes.
 
 ## Shared review path
