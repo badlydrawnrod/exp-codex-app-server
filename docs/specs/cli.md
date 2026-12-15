@@ -11,15 +11,20 @@ The CLI has two responsibilities:
 
 | Command | Responsibility |
 | --- | --- |
-| `review run TARGET --lenses LENS... [--reviewer REVIEWER] [--strategy STRATEGY] [--format FORMAT]` | Run the requested review and write its selected output to stdout. `STRATEGY` is `independent`, `sequential` or `joint`; `FORMAT` is `json` (default), `markdown` or `html`. Progress and diagnostics go to stderr. |
-| `review render INPUT --format FORMAT` | Validate a saved artifact and write a Markdown or HTML report to stdout without invoking a reviewer. `INPUT` may be a file or `-` for stdin. |
+| `review run TARGET --reviewer REVIEWER [--reviewer REVIEWER ...] [--runner RUNNER] [--strategy STRATEGY] [--format FORMAT]` | Run the requested review and write its selected output to stdout. `STRATEGY` is `independent`, `sequential` or `joint`; `FORMAT` is `json` (default), `markdown` or `html`. Progress and diagnostics go to stderr. |
+| `review render INPUT --format FORMAT` | Validate a saved artifact and write a Markdown or HTML report to stdout without invoking a review runner. `INPUT` may be a file or `-` for stdin. |
 
 Examples, using `review` as a placeholder executable name:
 
 ```sh
-review run ./repository --lenses grug skeptic > review.json
-review run ./repository --lenses grug skeptic --format markdown > review.md
-review run ./repository --lenses grug skeptic --format html > review.html
+review run ./repository --reviewer grug --reviewer skeptic \
+  --runner codex --strategy independent > review.json
+review run ./repository --reviewer grug --reviewer skeptic \
+  --runner codex --strategy independent --format markdown > review.md
+review run ./repository --reviewer grug --reviewer skeptic \
+  --runner codex --strategy independent --format html > review.html
+review run ./repository --reviewer pyproject > pyproject-review.json
+review run ./repository --reviewer clang-tidy:bugprone --reviewer codex:grug --strategy independent > mixed-review.json
 review render review.json --format markdown > review.md
 review render review.json --format html > review.html
 ```
@@ -33,31 +38,46 @@ CLI captures source excerpts and known source identity into the artifact.
 `render` uses those saved excerpts and does not read source paths from the
 artifact or access the filesystem for source context.
 
-`run` accepts a target, scope, one or more review lenses, and optional
-guidance. Its strategy determines how the lenses are assigned to runs and
-reviewer conversations:
+`run` accepts a target, scope, one or more reviewers, and optional guidance.
+A reviewer defines what to examine and how to examine it. A review runner
+executes a reviewer using an appropriate mechanism. A reviewer may require a
+runner or declare which runners are compatible with it. `--reviewer` may be
+repeated; its order is the request order. A namespaced reviewer ID such as
+`clang-tidy:bugprone` identifies a reviewer definition and does not by itself
+select a runner.
 
-| Strategy | Runs and reviewer conversations | Outcomes |
+Treat a reviewer and runner as compatible only when the runner supports that
+reviewer and the reviewer permits that runner (or requires it).
+`--runner` explicitly selects one runner for every requested reviewer. The
+invocation is invalid if any reviewer is incompatible with that runner. If
+`--runner` is omitted, resolve a runner for each reviewer: use its required
+runner when declared, otherwise use the configured default compatible runner.
+Fail before starting runs if any reviewer has no resolvable runner. This lets
+one request use reviewers with different required runners.
+
+The strategy determines how the reviewers are assigned to runs and runner
+executions:
+
+| Strategy | Runs and runner execution | Outcomes |
 | --- | --- | --- |
-| `independent` | One run and a separate reviewer conversation per lens, using the same reviewer implementation. Runs may execute concurrently. | Attempt every run even if another fails. Each run has its own result or failure. Preserve request order in the session even if runs finish in a different order. |
-| `sequential` | One run per lens, in request order, using the same reviewer implementation and conversation. Later runs retain the conversation context from earlier runs. | Stop after the first failed run; do not start later lens runs. Preserve earlier results and the failure. Keep the full ordered request so unattempted lenses remain visible. |
-| `joint` | One run and one reviewer conversation receive all selected lenses together in one request, using the same reviewer implementation. | Record one run outcome. Attribute findings to lenses when the reviewer reports attribution; do not imply independent per-lens outcomes. |
+| `independent` | One run and a separate runner execution context per reviewer, using that reviewer's resolved runner. Runs may execute concurrently. | Attempt every run even if another fails. Each run has its own result or failure. Preserve request order in the session even if runs finish in a different order. |
+| `sequential` | One run per reviewer in request order, using each reviewer's resolved runner. Reuse a shared execution context when consecutive runs use the same runner and it supports that context. | Stop after the first failed run; do not start later runs. Preserve earlier results and the failure. Keep the full ordered request so unattempted reviewers remain visible. |
+| `joint` | One run applies all selected reviewers together through one runner. All reviewers must resolve to the same runner, and that runner must support joint application. | Record one run outcome. Attribute findings to reviewers when the runner reports attribution; do not imply independent per-reviewer outcomes. |
 
-Each reviewer implementation owns the catalog of lenses it supports. The
-values in `--lenses` must come from the selected reviewer's catalog.
-`--reviewer` selects one reviewer implementation for the whole invocation; if
-omitted, the configured default is used. The selected reviewer must support
-every requested lens, or the invocation fails before any run starts. The
-strategy changes how that reviewer applies the requested lenses; it does not
-select a different reviewer implementation for each lens.
+Validate reviewer IDs, runner compatibility and strategy requirements before
+starting any run. A review runner is an execution mechanism, not a review
+definition; a strategy controls grouping, order and failure behavior, not
+which reviewers were requested.
 
-The session records the strategy, ordered lens request, reviewer assignment
-and which runs share a conversation. Findings from different runs remain
-separate and attributed; the command does not silently merge or deduplicate
-them. Even for one run, the session is complete; extracting a bare result is
-an explicit consumer choice that loses the request and other run outcomes.
+The session records the strategy, ordered reviewer request, resolved runner
+for each run and any shared execution context. Findings from different runs
+remain separate and attributed; the command does not silently merge or
+deduplicate them. Even for one run, the session is complete; extracting a
+bare result is an explicit consumer choice that loses the request and other
+run outcomes.
 A valid result with zero findings is successful. The proposed default
-strategy is `joint`, matching the existing together-mode experiment.
+strategy is `joint`; if the requested reviewers cannot be run jointly through
+one runner, validation fails and the caller must select a compatible strategy.
 
 ## Output formats
 
@@ -75,7 +95,7 @@ preserves enough context to understand what was requested, which runs
 completed or failed, and what each successful run returned. It includes the
 review target and finding locations. Each location includes a bounded source
 excerpt when its source can be read, plus the identity of the captured source
-when known. Record whether that source is known to match what the reviewer
+when known. Record whether that source is known to match what the runner
 examined. Keep the excerpt and identity with that location and run. Mark
 unknown identity explicitly. A digest can check supplied bytes but cannot
 retrieve them; record a retrievable reference such as a Git revision or blob
@@ -114,9 +134,9 @@ request; it does not authorize later filesystem access by `render`.
 
 Render Markdown and HTML from the saved artifact, using the same excerpt for
 direct output from `run` and offline `render`. Label excerpts as captured
-source context. A captured excerpt does not prove the reviewer saw those exact
-bytes unless that is established. If the source or cited lines are unavailable,
-show the location and its source status without code.
+source context. A captured excerpt does not prove the runner examined those
+exact bytes unless that is established. If the source or cited lines are
+unavailable, show the location and its source status without code.
 
 Render Markdown excerpts as fenced code blocks. Choose a fence longer than
 any backtick run in the excerpt so source text cannot terminate its own block.
@@ -145,7 +165,7 @@ Proposed exit behavior:
 | Command outcome | Exit | Output |
 | --- | ---: | --- |
 | `run` completed | 0 | Selected format: JSON artifact, Markdown or HTML |
-| `run` partial or reviewer-failed | 1 | Selected format includes outcomes and failures |
+| `run` partial or failed | 1 | Selected format includes outcomes and failures |
 | Invalid invocation or failure before a review can be recorded | nonzero | Diagnostic on stderr; no result |
 | `render` has unreadable input or an invalid artifact | nonzero | Diagnostic on stderr; no report |
 | `render` successfully renders a valid artifact, including partial or failed review | 0 | The requested complete report |

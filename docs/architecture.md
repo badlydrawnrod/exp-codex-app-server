@@ -3,16 +3,17 @@
 ## Composable review tools
 
 **Accepted direction.** Run a review once and decide later how to use it.
-A reviewer can produce findings without knowing who will consume them.
-A consumer can interpret them without knowing how to run the reviewer.
+A review runner can produce findings without knowing who will consume them.
+A consumer can interpret them without knowing how to invoke the runner.
 See the [Repo OS philosophy](philosophy.md) and [current behaviour](specs/SPEC.md).
 
 Build a small Python library with a provider-independent core. Construct a
 self-describing, versioned review session for every run, even a single run.
 Write JSON by default; when requested, render Markdown or standalone HTML
-directly from that session. Preserve the request, reviewer, run outcomes and
-known source evidence. Keep a successful `ReviewResult` available for explicit
-extraction; extracting it loses the request and failures in other runs.
+directly from that session. Preserve the request, reviewers, runner
+assignments, run outcomes and known source evidence. Keep a successful
+`ReviewResult` available for explicit extraction; extracting it loses the
+request and failures in other runs.
 
 **Architectural test.** Can a person or program with only the saved review
 tell what was requested, what was examined, what was observed and what
@@ -31,12 +32,13 @@ The names are provisional. Only some have corresponding Python types today.
 
 | Term | Meaning |
 | --- | --- |
-| Review lens (`ReviewLens`) | A perspective on what to look for. Grug looks for unnecessary complexity. Skeptic challenges assumptions. A bundled skill supplies instructions for a lens. |
-| Reviewer | The capability that performs a review. A Codex-backed reviewer can apply several lenses in one run. |
-| Review request | The target, scope, selected lenses and guidance for a review. |
-| Review run | One attempt to perform a review. It may succeed, fail or be cancelled. |
+| Reviewer | A review definition that specifies what to examine and how to examine it. Examples include Grug, Skeptic, a TOML check, or a `clang-tidy:bugprone` check. |
+| Review runner | The mechanism that executes reviewers. Examples include Codex and `clang-tidy`. A runner may execute one or more compatible reviewers in a run. |
+| Review strategy | Determines how the requested reviewers are assigned to runs and runner executions, for example independently, sequentially or together. |
+| Review request | The target, scope, selected reviewers, runner choice or resolution policy, strategy and guidance. |
+| Review run | One execution attempt by a review runner for one or more reviewers. It may succeed, fail or be cancelled. |
+| Review result (`ReviewResult`) | The validated outcome of a successful review run, including summaries and findings attributed to reviewers. Zero findings is a valid result. |
 | Review session | The original request and its runs, including their outcomes and known source identities. A session can partially succeed. |
-| Review result (`ReviewResult`) | The validated summary, per-lens summaries and attributed findings from a successful review. Zero findings is a valid result. |
 | Finding | An observation with attribution, locations and any supporting evidence. |
 | Review selection | A subset of findings that retains the selection criteria and enough context to explain coverage and omissions. |
 | Review event | A notification about the work in progress. Tool commands and output deltas are implementation diagnostics. |
@@ -44,11 +46,14 @@ The names are provisional. Only some have corresponding Python types today.
 | Renderer | Presents a result as a report or view. |
 | Transformer | Derives data from review results. A filter can select findings while retaining the original run and its outcome. |
 
-**Two lenses can share a run.** In the [thread experiment](../hacks/review_threads_json.py),
-Grug and Skeptic share one Codex thread in `together` mode. In `separate`
-mode each gets its own thread and can fail independently. Today's
-`--reviewer`, `reviewers` and `reviewer_summaries` refer to
-lenses. Keep that mapping in mind when reading existing code and saved JSON.
+**Reviewers can share a run.** The proposed vocabulary calls Grug and Skeptic
+reviewers. In the [thread experiment](../hacks/review_threads_json.py), they
+share one Codex thread in `together` mode; in `separate` mode each gets its own
+thread and can fail independently. Existing experiments predate this
+vocabulary: their `--reviewer`, `reviewers` and `reviewer_summaries` names
+refer to review definitions, while the proposed CLI uses `--reviewer` for
+those definitions and `--runner` for the execution mechanism. Treat the
+experimental names as legacy when interpreting current code and saved JSON.
 
 ## Agreed boundaries
 
@@ -56,22 +61,25 @@ These are design goals. The [current experiments](#shared-review-path)
 implement parts of them. The core owns the domain model and the contracts
 on both sides of a review.
 
-- **Driving API.** CLI, web and Python callers choose a reviewer and invoke
-  shared operations. The core runs one review or groups runs into a session
-  and accounts for their outcomes. Grouping currently lives in the
+- **Driving API.** CLI, web and Python callers choose reviewers, resolve a
+  compatible runner and apply a strategy through shared operations. The core
+  runs one review or groups runs into a session and accounts for their
+  outcomes. Grouping currently lives in the
   [session CLI](../hacks/review_threads_json.py).
-- **Driven API.** The core calls a reviewer through an async callable.
-  Each reviewer owns its lens catalogue and rejects unsupported requests.
-  The Codex adapter owns skill discovery and turn handling. Its optional
-  diagnostics stay outside the shared progress contract.
-- **Observation.** Callers own asyncio tasks and can cancel them. Reviewers
+- **Driven API.** The core calls a review runner through an async callable.
+  Each runner declares which reviewers it can execute. A reviewer may require
+  a runner; otherwise runner resolution can use the configured default if it
+  is compatible. The Codex runner owns skill discovery and turn handling. Its
+  optional diagnostics stay outside the shared progress contract.
+- **Observation.** Callers own asyncio tasks and can cancel them. Runners
   own cleanup. An optional callback supplies display messages. The task
   supplies the outcome independently of any transcript.
 - **Interchange.** Use typed values inside the library and versioned JSON
   between programs. Keep progress off stdout. Separate the reviewer
-  response schema from the format we save. The reviewer supplies
-  observations. The application records the request and execution facts
-  it can establish, including which reviewer ran.
+  definitions and runner output schema from the format we save. The runner
+  supplies observations. The application records the request and execution
+  facts it can establish, including which reviewers ran and which runner
+  executed them.
 - **Selection.** Let tools select findings independently of rendering.
   Preserve criteria, run boundaries, attribution, failures and original counts.
   References must trace findings and evidence back to their run. A finding
@@ -85,13 +93,13 @@ on both sides of a review.
 
 Promote proven components from `hacks/` into the library by responsibility.
 Keep model, operations, selection, source resolution and interchange easy
-to find. Group reviewer adapters, presentation, CLI and web code separately.
+to find. Group runner adapters, presentation, CLI and web code separately.
 Let concrete examples settle names and layout before moving files.
 
 Protect these boundaries with [mechanical checks](engineering.md#enforce-agreed-conventions-mechanically).
 Check that the core cannot import adapters or presentation, that offline
-consumers work without Codex or web imports, and that reviewers and
-renderers pass shared contract examples. Keep saved fixtures for round-trip
+consumers work without Codex or web imports, and that runners and renderers
+pass shared contract examples. Keep saved fixtures for round-trip
 and compatibility checks as the format evolves.
 
 ## Open questions and experiments
@@ -109,9 +117,9 @@ their own models, prompts and execution paths.
 | To change | Start here |
 | --- | --- |
 | Data and generated schema | [review_contract.py](../src/exp_codex_app_server/review_contract.py) defines SDK-independent Pydantic models. |
-| Run one review | [review_operation.py](../src/exp_codex_app_server/review_operation.py) prepares a `ReviewRequest` and calls the supplied `Reviewer`. The core imports neither Codex nor web code. |
-| Deterministic review | [pyproject_reviewer.py](../hacks/pyproject_reviewer.py) checks TOML syntax with the standard library. See [how to run it](../README.md#try-a-review-without-codex). |
-| Bundled lenses and Codex execution | [codex_reviewer.py](../hacks/codex_reviewer.py) owns the lens catalogue, prompt, read-only turn, diagnostics and response validation. [skill_discovery.py](../hacks/skill_discovery.py) checks enabled names and exact paths. See [skill locations](skills.md#runtime-reviewers). |
+| Run one review | [review_operation.py](../src/exp_codex_app_server/review_operation.py) prepares a `ReviewRequest` and calls the supplied runner. The core imports neither Codex nor web code. |
+| Deterministic review | [pyproject_reviewer.py](../hacks/pyproject_reviewer.py) currently combines the TOML check with its execution. See [how to run it](../README.md#try-a-review-without-codex). |
+| Bundled review definitions and Codex execution | [codex_reviewer.py](../hacks/codex_reviewer.py) currently combines the review definitions, prompt, read-only Codex turn, diagnostics and response validation. [skill_discovery.py](../hacks/skill_discovery.py) checks enabled names and exact paths. See [skill locations](skills.md#runtime-reviewers). |
 | Session outcomes | [review_session.py](../src/exp_codex_app_server/review_session.py) validates the session and individual run outcomes. |
 | Saved intent and sources | [review_artifact.py](../hacks/review_artifact.py) prototypes a session with declared intent and run-scoped captures. The review commands do not yet produce it. |
 | Independent selection | [select_findings.py](../hacks/select_findings.py) prototypes a selection; [propose_fixes.py](../hacks/propose_fixes.py) consumes it and restates recommendations without generating patches. |
@@ -130,30 +138,33 @@ original scope and evidence.
 
 ### Running one review
 
-The [single-result CLI](../hacks/review_json.py) selects a reviewer and its
-available and default lenses. It passes the reviewer, target directory,
-lens names, scope and guidance to `run_review`. Each reviewer checks which
-requests it supports. For example, the TOML reviewer cannot interpret
-free-text guidance.
+The [single-result CLI](../hacks/review_json.py) uses legacy terminology:
+`--engine` selects an execution mechanism and `--reviewer` selects a review
+definition. It passes both, plus the target directory, scope and guidance to
+`run_review`. For example, the TOML check cannot interpret free-text guidance.
+The proposed CLI contract uses `--runner` for the execution mechanism and
+repeatable `--reviewer` options for review definitions.
 
-The experimental reviewer callable takes a request and an async activity
-callback. The operation supplies a no-op when the caller only wants a
-result. CLI logs and web status panels use the same messages. The web
-trace also uses Codex tool details and output deltas, so it subscribes
-directly to the adapter for those diagnostics.
+The current experimental callable is named `Reviewer` and takes a request
+and an async activity callback. In the proposed vocabulary, it serves as a
+runner. The operation supplies a no-op when the caller only wants a result.
+CLI logs and web status panels use the same messages. The web trace also uses
+Codex tool details and output deltas, so it subscribes directly to the adapter
+for those diagnostics.
 
-The caller owns the asyncio task. The reviewer owns cleanup. Only the
+The caller owns the asyncio task. The runner owns cleanup. Only the
 Codex adapter knows when it has a turn to interrupt. The task's outcome
 supplies success, failure or cancellation, even if the reviewer never
 started. See [observation and cancellation](specs/SPEC.md#observing-and-cancelling-a-review).
 
 ### Keeping coverage when filtering
 
-A `ReviewResult` records what a successful run reported. A `SessionResult`
-also records which lenses were requested together and which runs failed.
-A completed run says the reviewer returned a valid result. It cannot prove
-that every requested lens contributed. Keep the requested lens IDs and
-the reviewer’s actual attribution visible separately.
+A `ReviewResult` records the result of a successful run. A `SessionResult`
+also records which reviewers were requested for each run and which runs
+failed. A completed run says the runner returned a valid result. It cannot
+prove that every requested reviewer contributed. Keep the requested reviewer
+IDs and the runner's actual attribution visible separately. Current
+experimental fields may still call reviewers `lenses`.
 
 The [offline reports](specs/SPEC.md#saved-reports) select findings within
 each run. They keep failures visible and label summaries of the full run.
@@ -169,7 +180,7 @@ identity says which bytes were examined. Evidence records what supports
 the observation. Establish identity during the run when possible. Mark it
 unverified when unknown. A comparison side (`base` or `head`) can refer to
 either a pinned snapshot or a transient file. A digest checks supplied bytes;
-it cannot recover them or prove what the reviewer read. A saved excerpt can
+it cannot recover them or prove what the runner read. A saved excerpt can
 preserve evidence when source bytes are unavailable. Scope captures to their
 run so another run cannot silently supply evidence.
 
