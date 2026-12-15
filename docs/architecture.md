@@ -103,10 +103,16 @@ on both sides of a review.
 
 ## Making components predictable
 
-Promote proven components from `hacks/` into the library by responsibility.
-Keep model, operations, selection, source resolution and interchange easy
-to find. Group runner adapters, presentation, CLI and web code separately.
-Let concrete examples settle names and layout before moving files.
+Treat `hacks/` as disposable experiments, not as part of the production
+package. Experiments can provide evidence and guide design, but production
+code, tests, package builds and documented production commands must not depend
+on files in `hacks/`. The directory may be removed without breaking the
+library, CLI or production test suite. When an experiment proves a capability,
+implement or move it into the library by responsibility and update its callers.
+Keep model, operations, selection, source resolution and interchange easy to
+find. Group runner adapters, presentation, CLI and web code separately. Let
+concrete examples inform names and layout without making their location a
+production dependency.
 
 Protect these boundaries with [mechanical checks](engineering.md#enforce-agreed-conventions-mechanically).
 Check that the core cannot import adapters or presentation, that offline

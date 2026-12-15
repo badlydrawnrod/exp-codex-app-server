@@ -2,16 +2,17 @@
 
 ## Objective
 
-Deliver the proposed `review run` and `review render` CLI as a usable tool for
-reviewing a caller-selected local repository, including a checkout separate
-from the CLI installation. A saved review must remain understandable and
-renderable without rerunning its reviewers or reading source files later.
+Deliver the proposed `review run` and `review render` CLI as production
+software: a usable installed tool for reviewing a caller-selected local
+repository, including a checkout separate from the CLI installation. A saved
+review must remain understandable and renderable without rerunning its
+reviewers or reading source files later.
 
-Success means the observable behavior in [the CLI spec](../../docs/specs/cli.md)
-is implemented through shared library operations, not only by wiring the
-existing experimental scripts together. JSON remains the interchange artifact;
-Markdown and standalone HTML present the same session. Scope, reviewer
-coverage, run outcomes and source uncertainty remain visible.
+The [CLI spec](../../docs/specs/cli.md) is the authority for observable
+behavior and acceptance criteria. Implement it through shared library
+operations. JSON remains the interchange artifact; Markdown and standalone
+HTML present the same session. Scope, reviewer coverage, run outcomes and
+source uncertainty remain visible.
 
 ## Scope
 
@@ -31,6 +32,9 @@ Implement the proposed command contract, including:
   standalone safe HTML, and the documented exit and stream behavior.
 - A documented installed entry point suitable for launching against a local
   checkout, including the intended `uvx` use case.
+- A package that can be invoked ephemerally with `uvx` against a different
+  local checkout, and whose production code, tests and documented commands
+  continue to work if `hacks/` is removed.
 
 The working tree is not locked or snapshotted. Stale findings and excerpts are
 accepted; record source identity only when known, and do not claim an excerpt
@@ -38,6 +42,36 @@ matches the bytes read by a runner unless established. Keep the core
 provider-independent and keep presentation and runner adapters outside it.
 Do not expand this work into web UI, editing proposals, or automatic finding
 deduplication.
+
+### Production implementation location
+
+Put production Python code in `src/exp_codex_app_server/` and configure the
+installed command in the project packaging files. Do not create new files in
+`hacks/` for implementation, prototypes or tests. Existing experiments in
+`hacks/` may be read as references; production code must not depend on those
+scripts. `hacks/` is disposable: removing it must not break package builds,
+the CLI, production tests or documented production commands. Put production
+tests in `tests/`, with no imports from `hacks/`. Update the canonical test
+command and contributor documentation to discover `tests/` without requiring
+`hacks/`. Keep any existing `hacks/test_*.py` modules focused on their
+experiments; do not use them to establish the production CLI contract.
+
+### Spec and experiment precedence
+
+Use the CLI spec as the source of truth for command behavior. Use
+[architecture](../../docs/architecture.md) to preserve agreed component
+boundaries where they are consistent with that behavior. If either document
+is unclear or they conflict, stop the affected implementation step and settle
+the requirement in the owning documentation first.
+
+The scripts, models and tests listed in the architecture and behaviour index
+are experiments. They may guide implementation, reveal reusable code and
+provide evidence about current behavior. They are not acceptance criteria,
+compatibility promises or authority to narrow or change the CLI spec. When an
+experiment differs from the spec, follow the spec; do not reproduce the
+experimental behavior for compatibility unless a separate decision records
+that requirement. Derive implementation checks from the CLI spec and use
+experimental checks only when their expectations agree with it.
 
 ## Work
 
@@ -54,7 +88,14 @@ deduplication.
   finalized decisions. Preserve the successful `ReviewResult` for explicit
   extraction. Add focused contract checks showing that requested intent,
   per-reviewer coverage, failures and resolved sources round-trip without
-  relying on runner-specific output shapes.
+  relying on runner-specific output shapes. Derive contract expectations from
+  the CLI spec; do not inherit experimental JSON shapes as compatibility
+  requirements. Keep implementation under `src/` and add the contract checks
+  under `tests/`, outside `hacks/`.
+- [ ] **Establish the production test boundary** — Add production tests under
+  `tests/` and update the canonical test command and contributor instructions
+  to discover them without requiring `hacks/`. Verify production tests import
+  only production package APIs, never experimental scripts.
 - [ ] **Resolve targets and scopes** — Implement target resolution from the
   caller's working directory and scope resolution for every selector in the
   spec. Keep `--path` additive and target-relative. Cover staged, unstaged and
@@ -92,13 +133,19 @@ deduplication.
   for `render`, and the specified exit codes. Install the settled executable
   and verify invocation from a different working directory against a local
   target checkout. Keep render/core usable without importing Codex or web
-  modules; separate optional runner dependencies if needed. Update owning
+  modules; separate optional runner dependencies if needed. Put CLI code in
+  `src/exp_codex_app_server/` and configure its entry point in project
+  packaging files; do not add files under `hacks/`. Build/install the package
+  and invoke it with `uvx` against a separate local checkout. Update owning
   docs and examples to match actual behavior.
 - [ ] **Verify end to end** — Use fake runners and temporary Git repositories
   to cover scope resolution, preflight, all strategies, partial/failed
-  sessions, source capture, rendering and exit behavior. Run focused checks,
-  then the repository suite; record exact commands, results and remaining
-  unverified provider or platform cases here.
+  sessions, source capture, rendering and exit behavior against the CLI
+  spec. Run focused checks, then the repository suite using the updated test
+  discovery command; verify the production package and tests still work when
+  `hacks/` is absent. Record exact commands, results and remaining unverified
+  provider or platform cases here. Treat existing experimental tests as
+  references only where their expectations agree with the spec.
 - [ ] **Close the plan** — Compare implementation with every success criterion,
   transfer lasting decisions to their owning docs, summarize verification,
   and remove this active plan in the same change per
@@ -110,14 +157,21 @@ deduplication.
 - Current contract: [docs/specs/cli.md](../../docs/specs/cli.md) is Proposed;
   it explicitly leaves executable naming and artifact version policy open
   and describes provider/default-branch resolution as repository-configured.
-- Current behavior: [docs/specs/SPEC.md](../../docs/specs/SPEC.md#review-output)
-  records separate experiments. `review_operation.py` currently supports only
-  `repository` and `current_changes`; `review_json.py` emits one
-  `ReviewResult`; `review_threads_json.py` emits a separate session shape;
-  `hacks/render_review.py` renders either experimental shape offline.
+- Experiment inventory: [docs/specs/SPEC.md](../../docs/specs/SPEC.md#review-output)
+  and [docs/architecture.md](../../docs/architecture.md#shared-review-path)
+  describe prototypes, not the target contract. For example,
+  `review_operation.py` currently supports only `repository` and
+  `current_changes`; `review_json.py` emits one `ReviewResult`;
+  `review_threads_json.py` emits a separate session shape; and
+  `hacks/render_review.py` renders either experimental shape offline. These
+  facts help locate code and gaps; they do not constrain the implementation
+  where the CLI spec requires different behavior.
 - Existing architecture boundary: [docs/architecture.md](../../docs/architecture.md)
   calls for shared operations, provider-independent core, run-scoped source
-  evidence and offline consumers.
+  evidence and offline consumers. The user has clarified that `hacks/` is
+  disposable experimentation and production must remain independent of it;
+  the package should eventually be runnable with `uvx` against another local
+  checkout.
 - No implementation or tests were run while creating this plan.
 
 ## Next action
