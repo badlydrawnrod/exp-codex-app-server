@@ -11,15 +11,15 @@ The CLI has two responsibilities:
 
 | Command | Responsibility |
 | --- | --- |
-| `review run TARGET [--strategy STRATEGY] [--format FORMAT]` | Run the requested review and write its selected output to stdout. `STRATEGY` is `independent`, `sequential` or `joint`; `FORMAT` is `json` (default), `markdown` or `html`. Progress and diagnostics go to stderr. |
+| `review run TARGET --lenses LENS... [--reviewer REVIEWER] [--strategy STRATEGY] [--format FORMAT]` | Run the requested review and write its selected output to stdout. `STRATEGY` is `independent`, `sequential` or `joint`; `FORMAT` is `json` (default), `markdown` or `html`. Progress and diagnostics go to stderr. |
 | `review render INPUT --format FORMAT` | Validate a saved artifact and write a Markdown or HTML report to stdout without invoking a reviewer. `INPUT` may be a file or `-` for stdin. |
 
 Examples, using `review` as a placeholder executable name:
 
 ```sh
-review run ./repository > review.json
-review run ./repository --format markdown > review.md
-review run ./repository --format html > review.html
+review run ./repository --lenses grug skeptic > review.json
+review run ./repository --lenses grug skeptic --format markdown > review.md
+review run ./repository --lenses grug skeptic --format html > review.html
 review render review.json --format markdown > review.md
 review render review.json --format html > review.html
 ```
@@ -39,9 +39,17 @@ reviewer conversations:
 
 | Strategy | Runs and reviewer conversations | Outcomes |
 | --- | --- | --- |
-| `independent` | One run and a separate reviewer conversation per lens. Each lens may use a different reviewer. Runs may execute concurrently. | Each run has its own result or failure. Preserve request order in the session even if runs finish in a different order. |
-| `sequential` | One run per lens, in request order, using the same reviewer conversation. Later runs retain the conversation context from earlier runs. | Record each run's result or failure. A later failure does not erase earlier results; the session reports partial coverage. |
-| `joint` | One run and one reviewer conversation receive all selected lenses together in one request. | Record one run outcome. Attribute findings to lenses when the reviewer reports attribution; do not imply independent per-lens outcomes. |
+| `independent` | One run and a separate reviewer conversation per lens, using the same reviewer implementation. Runs may execute concurrently. | Attempt every run even if another fails. Each run has its own result or failure. Preserve request order in the session even if runs finish in a different order. |
+| `sequential` | One run per lens, in request order, using the same reviewer implementation and conversation. Later runs retain the conversation context from earlier runs. | Stop after the first failed run; do not start later lens runs. Preserve earlier results and the failure. Keep the full ordered request so unattempted lenses remain visible. |
+| `joint` | One run and one reviewer conversation receive all selected lenses together in one request, using the same reviewer implementation. | Record one run outcome. Attribute findings to lenses when the reviewer reports attribution; do not imply independent per-lens outcomes. |
+
+Each reviewer implementation owns the catalog of lenses it supports. The
+values in `--lenses` must come from the selected reviewer's catalog.
+`--reviewer` selects one reviewer implementation for the whole invocation; if
+omitted, the configured default is used. The selected reviewer must support
+every requested lens, or the invocation fails before any run starts. The
+strategy changes how that reviewer applies the requested lenses; it does not
+select a different reviewer implementation for each lens.
 
 The session records the strategy, ordered lens request, reviewer assignment
 and which runs share a conversation. Findings from different runs remain
