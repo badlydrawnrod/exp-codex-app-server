@@ -42,18 +42,22 @@ artifact or access the filesystem for source context.
 A reviewer defines what to examine and how to examine it. A review runner
 executes a reviewer using an appropriate mechanism. A reviewer may require a
 runner or declare which runners are compatible with it. `--reviewer` may be
-repeated; its order is the request order. A namespaced reviewer ID such as
-`clang-tidy:bugprone` identifies a reviewer definition and does not by itself
-select a runner.
+repeated; its order is the request order. A reviewer may be named on its own,
+such as `grug`, or qualified as `RUNNER:REVIEWER`, such as
+`clang-tidy:bugprone`. The qualified form selects both the runner and the
+reviewer; `clang-tidy:bugprone` means the `bugprone` reviewer executed by the
+`clang-tidy` runner.
 
 Treat a reviewer and runner as compatible only when the runner supports that
 reviewer and the reviewer permits that runner (or requires it).
-`--runner` explicitly selects one runner for every requested reviewer. The
-invocation is invalid if any reviewer is incompatible with that runner. If
-`--runner` is omitted, resolve a runner for each reviewer: use its required
-runner when declared, otherwise use the configured default compatible runner.
-Fail before starting runs if any reviewer has no resolvable runner. This lets
-one request use reviewers with different required runners.
+`--runner` explicitly selects one runner for every requested reviewer. Any
+qualified reviewer must name that same runner; a mismatch makes the
+invocation invalid. If `--runner` is omitted, use the runner in each qualified
+reviewer selector. For an unqualified reviewer, use its required runner when
+declared, otherwise use the configured default compatible runner. Fail before
+starting runs if any reviewer has no resolvable compatible runner. This lets
+one request use reviewers with different runners by qualifying them
+individually.
 
 The strategy determines how the reviewers are assigned to runs and runner
 executions:

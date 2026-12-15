@@ -32,7 +32,7 @@ The names are provisional. Only some have corresponding Python types today.
 
 | Term | Meaning |
 | --- | --- |
-| Reviewer | A review definition that specifies what to examine and how to examine it. Examples include Grug, Skeptic, a TOML check, or a `clang-tidy:bugprone` check. |
+| Reviewer | A review definition that specifies what to examine and how to examine it. Examples include Grug, Skeptic, a TOML check, or the `bugprone` check. |
 | Review runner | The mechanism that executes reviewers. Examples include Codex and `clang-tidy`. A runner may execute one or more compatible reviewers in a run. |
 | Review strategy | Determines how the requested reviewers are assigned to runs and runner executions, for example independently, sequentially or together. |
 | Review request | The target, scope, selected reviewers, runner choice or resolution policy, strategy and guidance. |
@@ -52,7 +52,8 @@ share one Codex thread in `together` mode; in `separate` mode each gets its own
 thread and can fail independently. Existing experiments predate this
 vocabulary: their `--reviewer`, `reviewers` and `reviewer_summaries` names
 refer to review definitions, while the proposed CLI uses `--reviewer` for
-those definitions and `--runner` for the execution mechanism. Treat the
+those definitions and `--runner` for the execution mechanism. A qualified
+selector such as `clang-tidy:bugprone` binds a runner to a reviewer. Treat the
 experimental names as legacy when interpreting current code and saved JSON.
 
 ## Agreed boundaries
@@ -69,7 +70,8 @@ on both sides of a review.
 - **Driven API.** The core calls a review runner through an async callable.
   Each runner declares which reviewers it can execute. A reviewer may require
   a runner; otherwise runner resolution can use the configured default if it
-  is compatible. The Codex runner owns skill discovery and turn handling. Its
+  is compatible. A qualified reviewer selector can bind a specific runner.
+  The Codex runner owns skill discovery and turn handling. Its
   optional diagnostics stay outside the shared progress contract.
 - **Observation.** Callers own asyncio tasks and can cancel them. Runners
   own cleanup. An optional callback supplies display messages. The task
