@@ -51,10 +51,12 @@ installed command in the project packaging files. Do not create new files in
 `hacks/` may be read as references; production code must not depend on those
 scripts. `hacks/` is disposable: removing it must not break package builds,
 the CLI, production tests or documented production commands. Put production
-tests in `tests/`, with no imports from `hacks/`. Update the canonical test
-command and contributor documentation to discover `tests/` without requiring
-`hacks/`. Keep any existing `hacks/test_*.py` modules focused on their
-experiments; do not use them to establish the production CLI contract.
+tests in `tests/` as pytest-style tests, with no imports from `hacks/` and no
+`unittest` dependency. Add pytest as a development dependency. Update the
+lockfile, canonical test command and contributor documentation to run pytest
+on `tests/` without requiring `hacks/`. Keep any existing `hacks/test_*.py`
+modules focused on their experiments; do not use them to establish the
+production CLI contract.
 
 ### Spec and experiment precedence
 
@@ -83,6 +85,12 @@ experimental checks only when their expectations agree with it.
   cannot be stabilized, the installed command cannot be named, or PR scope
   cannot ship against an assumed provider. Verify the plan against the updated
   docs before proceeding.
+- [ ] **Establish the production test boundary** — Add production tests under
+  `tests/` using pytest-style tests, add pytest to the development dependency
+  group, and refresh the lockfile. Update the canonical test command and
+  contributor instructions to use `uv run --locked pytest tests/` without
+  requiring `hacks/`. Verify production tests import only production package
+  APIs, never experimental scripts.
 - [ ] **Define shared contracts** — Introduce typed request, scope/source,
   reviewer, runner, applicability, run outcome and session values based on the
   finalized decisions. Preserve the successful `ReviewResult` for explicit
@@ -92,10 +100,6 @@ experimental checks only when their expectations agree with it.
   the CLI spec; do not inherit experimental JSON shapes as compatibility
   requirements. Keep implementation under `src/` and add the contract checks
   under `tests/`, outside `hacks/`.
-- [ ] **Establish the production test boundary** — Add production tests under
-  `tests/` and update the canonical test command and contributor instructions
-  to discover them without requiring `hacks/`. Verify production tests import
-  only production package APIs, never experimental scripts.
 - [ ] **Resolve targets and scopes** — Implement target resolution from the
   caller's working directory and scope resolution for every selector in the
   spec. Keep `--path` additive and target-relative. Cover staged, unstaged and
@@ -141,11 +145,11 @@ experimental checks only when their expectations agree with it.
 - [ ] **Verify end to end** — Use fake runners and temporary Git repositories
   to cover scope resolution, preflight, all strategies, partial/failed
   sessions, source capture, rendering and exit behavior against the CLI
-  spec. Run focused checks, then the repository suite using the updated test
-  discovery command; verify the production package and tests still work when
-  `hacks/` is absent. Record exact commands, results and remaining unverified
-  provider or platform cases here. Treat existing experimental tests as
-  references only where their expectations agree with the spec.
+  spec. Run focused pytest checks, then `uv run --locked pytest tests/`;
+  verify the production package and tests still work when `hacks/` is absent.
+  Record exact commands, results and remaining unverified provider or platform
+  cases here. Treat existing experimental tests as references only where
+  their expectations agree with the spec.
 - [ ] **Close the plan** — Compare implementation with every success criterion,
   transfer lasting decisions to their owning docs, summarize verification,
   and remove this active plan in the same change per
