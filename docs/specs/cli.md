@@ -89,14 +89,33 @@ Scope selectors are:
 | `--pr PR` | Review changes from the merge base of the pull request's base and head to its head, using refs resolved from the configured hosting provider. |
 
 For change scopes, the runner receives the selected diff and may inspect the
-complete target repository at the scope's head snapshot for context. For
-current-working-tree scopes, that context is the current working tree; for
+complete target repository at the scope's selected head source for context.
+For current-working-tree scopes, that context is the working tree; for
 committed branch, explicit-ref and PR reviews, it is the selected head ref.
 `--path` filters which paths are in scope for findings; it does not prevent
 reading other target files for context. Findings must be relevant to the
 requested scope: for change scopes, address the selected changes; for path-only
 scopes, concern the selected paths. They may cite unchanged lines or other
 files that explain the issue. Do not report unrelated pre-existing issues.
+
+Each reviewer declares which scope kinds and input kinds it can assess. Before
+starting any run, reject a request when a selected reviewer or its runner is
+known not to support the requested scope. This check is about the kind of
+scope; it does not require that every supported reviewer have matching input
+in every request. For example, a supported TOML check may have no applicable
+input when a change scope contains no TOML changes. Record that reviewer as
+not applicable, distinct from a successful review of applicable TOML that
+returns zero findings. Keep applicability per requested reviewer in session
+coverage, including when several reviewers share a joint run. A reviewer with
+no applicable input is not a runner failure and does not by itself make the
+command exit nonzero.
+
+The CLI does not lock or snapshot a working tree while a review runs. The user
+accepts that files may change while the runner is reading them and that findings
+or captured excerpts may be stale by the time the review finishes. This is the
+same risk as reading a file and then editing it while its earlier contents
+remain visible. Record source identity when known; do not claim that a captured
+excerpt is the exact text the runner read unless that is established.
 
 `--changes`, `--branch`, an explicit `--base`/`--head` comparison and `--pr`
 select different source scopes and cannot otherwise be combined. `--path` can
@@ -142,18 +161,19 @@ to runs and executions:
 
 | Strategy | Runs and runner execution | Outcomes |
 | --- | --- | --- |
-| `independent` | One run and a separate runner execution context per reviewer in the group. Runs may execute concurrently. | Attempt every run in the group even if another fails. Each run has its own result or failure. Preserve reviewer request order in the session even if runs finish in a different order. |
-| `sequential` | One run per reviewer in request order within the group. Reuse a shared execution context when the runner supports it. | Stop after the first failed run in the group; do not start later runs in that group. Preserve earlier results and the failure. Keep the full ordered request so unattempted reviewers remain visible. |
-| `joint` | One run applies all reviewers in the group together through that group's runner. | Record one run outcome. Attribute findings to reviewers when the runner reports attribution; do not imply independent per-reviewer outcomes. |
+| `independent` | One run and a separate runner execution context per applicable reviewer in the group. Runs may execute concurrently. | Record reviewers with no applicable input as not applicable without starting a run for them. Attempt every applicable run even if another fails. Preserve reviewer request order in the session even if runs finish in a different order. |
+| `sequential` | One run per applicable reviewer in request order within the group. Reuse a shared execution context when the runner supports it. | Record reviewers with no applicable input as not applicable and continue. Stop after the first failed run in the group; do not start later applicable runs in that group. Preserve earlier results, the failure and the full ordered request so unattempted reviewers remain visible. |
+| `joint` | One run applies all applicable reviewers in the group together through that group's runner. | Record reviewers with no applicable input as not applicable in session coverage. Record one run outcome for the reviewers that ran. Attribute findings when the runner reports attribution; do not imply independent per-reviewer outcomes. If none apply, do not start a runner execution. |
 
 Each runner group has its own run outcomes. A failure in one group does not
 prevent other groups from running. Preserve the original reviewer request
 order in the session, regardless of group execution order.
 
-Validate reviewer IDs, runner compatibility and strategy requirements before
-starting any run. A review runner is an execution mechanism, not a review
-definition; a strategy controls grouping, order and failure behavior within
-one runner group, not which reviewers were requested.
+Validate reviewer IDs, reviewer and runner scope support, runner compatibility
+and strategy requirements before starting any run. A review runner is an
+execution mechanism, not a review definition; a strategy controls grouping,
+order and failure behavior within one runner group, not which reviewers were
+requested.
 
 `--option OPTION` may be repeated. An option is written as `NAME=VALUE` for
 an unqualified option or `RUNNER:NAME=VALUE` for an option scoped to one
@@ -256,12 +276,12 @@ treat either as HTML or executable content.
 
 `--severity SEVERITY` selects findings with that exact severity when producing
 Markdown or HTML with either `run` or `render`. It is invalid with JSON output.
-Filtering affects findings only; keep run outcomes, failures, original
-summaries and original finding counts visible. Distinguish a successful empty
-result, a filter with no matches and an incomplete or failed review. Rendering
-a valid partial or failed artifact succeeds as a rendering operation;
-consumers inspect the saved review status to assess coverage. Severity values
-are those recorded by the finding schema.
+Filtering affects findings only; keep reviewer coverage, run outcomes, failures,
+original summaries and original finding counts visible. Distinguish a successful
+empty result, a reviewer with no applicable input, a filter with no matches and
+an incomplete or failed review. Rendering a valid partial or failed artifact
+succeeds as a rendering operation; consumers inspect the saved review status to
+assess coverage. Severity values are those recorded by the finding schema.
 
 Proposed exit behavior:
 

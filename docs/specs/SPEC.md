@@ -30,8 +30,10 @@ and the session status before treating coverage as complete.
 `run`'s default output, direct Markdown or HTML rendering from `run`, and
 offline rendering of saved JSON with `render`. It defines local repository
 targets and scopes for paths, working-tree changes, branch comparisons and
-pull requests. The current commands below remain separate experiments and do
-not yet share that artifact.
+pull requests. It also defines preflight scope support checks and distinguishes
+reviewers with no applicable inputs from successful reviews with zero findings.
+The current commands below remain separate experiments and do not yet share
+that artifact.
 
 ### Substituting a reviewer
 

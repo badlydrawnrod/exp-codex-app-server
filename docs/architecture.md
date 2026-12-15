@@ -32,14 +32,15 @@ The names are provisional. Only some have corresponding Python types today.
 
 | Term | Meaning |
 | --- | --- |
-| Reviewer | A review definition that specifies what to examine and how to examine it. Examples include Grug, Skeptic, a TOML check, or the `bugprone` check. |
-| Review runner | The mechanism that executes reviewers. Examples include Codex and `clang-tidy`. A runner declares compatible reviewers, supported strategies and a default strategy. |
+| Reviewer | A review definition that specifies what to examine, how to examine it, and which scope and input kinds it can assess. Examples include Grug, Skeptic, a TOML check, or the `bugprone` check. |
+| Review runner | The mechanism that executes reviewers. Examples include Codex and `clang-tidy`. A runner declares compatible reviewers, the scope inputs it can provide, supported strategies and a default strategy. |
 | Review strategy | Determines how reviewers assigned to one runner are grouped and applied, for example independently, sequentially or together. |
 | Review scope | The part of a target to examine, such as the whole repository, selected paths, local changes, committed branch changes, a base/head comparison or a pull request. |
 | Review request | The target, scope, selected reviewers, runner choices or resolution policy, per-runner strategies and guidance. |
 | Review run | One execution attempt by a review runner for one or more reviewers. It may succeed, fail or be cancelled. |
-| Review result (`ReviewResult`) | The validated outcome of a successful review run, including summaries and findings attributed to reviewers. Zero findings is a valid result. |
-| Review session | The original request and its runs, including their outcomes and known source identities. A session can partially succeed. |
+| Review result (`ReviewResult`) | The validated outcome of a successful review run that assessed applicable input, including summaries and findings attributed to reviewers. Zero findings is a valid result. |
+| Reviewer coverage | Whether each requested reviewer assessed applicable input, had no applicable input, failed or was not attempted. |
+| Review session | The original request and its runs, reviewer coverage and known source identities. A session can partially succeed. |
 | Finding | An observation with attribution, locations and any supporting evidence. |
 | Review selection | A subset of findings that retains the selection criteria and enough context to explain coverage and omissions. |
 | Review event | A notification about the work in progress. Tool commands and output deltas are implementation diagnostics. |
@@ -64,7 +65,8 @@ implement parts of them. The core owns the domain model and the contracts
 on both sides of a review.
 
 - **Driving API.** CLI, web and Python callers choose reviewers, resolve
-  compatible runners, group reviewers by runner and apply a strategy to each
+  compatible runners, validate scope support, identify applicable reviewer
+  inputs, group applicable reviewers by runner and apply a strategy to each
   group through shared operations. The CLI is primarily for reviewing a
   caller-selected local checkout, which may be separate from where the CLI
   package is installed or invoked. The target is explicit request data; the
@@ -72,10 +74,12 @@ on both sides of a review.
   or groups runs into a session and accounts for their outcomes. Grouping
   currently lives in the [session CLI](../hacks/review_threads_json.py).
 - **Driven API.** The core calls a review runner through an async callable.
-  Each runner declares which reviewers it can execute, which strategies it
-  supports and its default strategy. A reviewer may require a runner;
-  otherwise runner resolution can use the configured default if it is
-  compatible. A qualified reviewer selector can bind a specific runner.
+  Each runner declares which reviewers and scope inputs it can execute, which
+  strategies it supports and its default strategy. Each reviewer declares
+  which scope and input kinds it can assess. Reject known unsupported
+  reviewer/runner/scope combinations before starting runs. A reviewer may
+  require a runner; otherwise runner resolution can use the configured default
+  if it is compatible. A qualified reviewer selector can bind a specific runner.
   The Codex runner owns skill discovery and turn handling. Its
   optional diagnostics stay outside the shared progress contract.
 - **Observation.** Callers own asyncio tasks and can cancel them. Runners
@@ -86,7 +90,8 @@ on both sides of a review.
   definitions and runner output schema from the format we save. The runner
   supplies observations. The application records the request and execution
   facts it can establish, including the requested scope and its resolved
-  source references, which reviewers ran and which runner executed them.
+  source references, per-reviewer coverage, which reviewers ran and which
+  runner executed them.
 - **Selection.** Let tools select findings independently of rendering.
   Preserve criteria, run boundaries, attribution, failures and original counts.
   References must trace findings and evidence back to their run. A finding
@@ -174,6 +179,13 @@ prove that every requested reviewer contributed. Keep the requested reviewer
 IDs and the runner's actual attribution visible separately. Current
 experimental fields may still call reviewers `lenses`.
 
+Distinguish a reviewer that assessed applicable input and found nothing from a
+supported reviewer with no applicable input. The first is a successful empty
+result; the second is recorded as not applicable in per-reviewer session
+coverage and is not a runner failure. This coverage is needed for joint runs,
+where some requested reviewers may apply while others do not. Execute the
+applicable reviewers together and keep the others visible in the session.
+
 The [offline reports](specs/SPEC.md#saved-reports) select findings within
 each run. They keep failures visible and label summaries of the full run.
 Distinguish an empty success, no filter matches and an incomplete review.
@@ -193,18 +205,21 @@ preserve evidence when source bytes are unavailable. Scope captures to their
 run so another run cannot silently supply evidence.
 
 The selected diff defines which changes a review should assess. A runner may
-inspect the full target tree at the scope's head snapshot for context; a path
-filter narrows which changes findings should address, not which files can
+inspect the full target tree at the scope's selected head source for context; a
+path filter narrows which changes findings should address, not which files can
 provide context. Findings may cite unchanged code or another file when it
 explains an issue caused by a scoped change. Keep the selected base and head
 source identities with the run so findings and excerpts can be interpreted
-against the right snapshots.
+against the right sources.
 
-**Single-user assumption.** The user accepts the consequences of changing
-files during a review. For a finding known to refer to the working file,
-we could capture its fingerprint and lines when the finding becomes
-available, before returning the result. That relies on the file staying
-unchanged during the run. It cannot establish what Codex read.
+**Single-user assumption.** A review does not lock or snapshot a working tree.
+The user accepts that files may change while a runner reads them and that a
+finding can be stale by the time the review finishes. This is like reading a
+file and then editing it while its earlier contents remain visible in a
+terminal. Captured excerpts preserve useful context but may not be the exact
+bytes a runner read. Record source identity when known and mark it unknown when
+the relationship cannot be established; do not make review success depend on
+the working tree remaining unchanged.
 
 Even in an untouched checkout, the Git index and working file can differ.
 A pinned reference identifies the source only when the review used that
