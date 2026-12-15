@@ -11,7 +11,7 @@ The CLI has two responsibilities:
 
 | Command | Responsibility |
 | --- | --- |
-| `review run TARGET [--format FORMAT]` | Run the requested review and write its selected output to stdout. `FORMAT` is `json` (default), `markdown` or `html`. Progress and diagnostics go to stderr. |
+| `review run TARGET [--strategy STRATEGY] [--format FORMAT]` | Run the requested review and write its selected output to stdout. `STRATEGY` is `independent`, `sequential` or `joint`; `FORMAT` is `json` (default), `markdown` or `html`. Progress and diagnostics go to stderr. |
 | `review render INPUT --format FORMAT` | Validate a saved artifact and write a Markdown or HTML report to stdout without invoking a reviewer. `INPUT` may be a file or `-` for stdin. |
 
 Examples, using `review` as a placeholder executable name:
@@ -34,13 +34,22 @@ CLI captures source excerpts and known source identity into the artifact.
 artifact or access the filesystem for source context.
 
 `run` accepts a target, scope, one or more review lenses, and optional
-guidance. It records the request, reviewer identity, run boundaries and each
-run outcome alongside successful results. A partial or failed review still
-produces a session describing its outcomes. Findings from different runs
-remain separate and attributed; the command does not silently merge or
-deduplicate them. Even for one run, the session is complete; extracting a
-bare result is an explicit consumer choice that loses the request and other
-run outcomes. A valid result with zero findings is successful.
+guidance. Its strategy determines how the lenses are assigned to runs and
+reviewer conversations:
+
+| Strategy | Runs and reviewer conversations | Outcomes |
+| --- | --- | --- |
+| `independent` | One run and a separate reviewer conversation per lens. Each lens may use a different reviewer. Runs may execute concurrently. | Each run has its own result or failure. Preserve request order in the session even if runs finish in a different order. |
+| `sequential` | One run per lens, in request order, using the same reviewer conversation. Later runs retain the conversation context from earlier runs. | Record each run's result or failure. A later failure does not erase earlier results; the session reports partial coverage. |
+| `joint` | One run and one reviewer conversation receive all selected lenses together in one request. | Record one run outcome. Attribute findings to lenses when the reviewer reports attribution; do not imply independent per-lens outcomes. |
+
+The session records the strategy, ordered lens request, reviewer assignment
+and which runs share a conversation. Findings from different runs remain
+separate and attributed; the command does not silently merge or deduplicate
+them. Even for one run, the session is complete; extracting a bare result is
+an explicit consumer choice that loses the request and other run outcomes.
+A valid result with zero findings is successful. The proposed default
+strategy is `joint`, matching the existing together-mode experiment.
 
 ## Output formats
 
