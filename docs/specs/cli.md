@@ -41,6 +41,9 @@ CLI captures source excerpts and known source identity into the artifact.
 artifact or access the filesystem for source context.
 
 `run` accepts a target, scope, one or more reviewers, and optional guidance.
+A target is positional. The syntax for scope and guidance is not yet settled;
+in particular, do not assume one invocation-wide `--guidance` value applies
+to every reviewer or runner.
 A reviewer defines what to examine and how to examine it. A review runner
 executes a reviewer using an appropriate mechanism. A reviewer may require a
 runner or declare which runners are compatible with it. `--reviewer` may be
@@ -63,9 +66,10 @@ individually.
 
 Resolve each reviewer to a runner, then group reviewers by runner. Each group
 has its own strategy. `--strategy RUNNER:STRATEGY` may be repeated to select a
-strategy for a runner group. If omitted for a group, its strategy defaults to
-`joint`. The selected runner must support that strategy; the CLI fails before
-starting runs if it does not. Do not silently substitute another strategy.
+strategy for a runner group. An explicit strategy overrides that runner's
+configured default. If no strategy is explicit, use the runner's configured
+default. Fail before starting runs if the runner has no default or does not
+support the selected strategy. Do not silently substitute another strategy.
 Reject duplicate strategy assignments for one runner and assignments for
 runners that have no selected reviewers.
 
@@ -93,10 +97,7 @@ Findings from different runs remain separate and attributed; the command does
 not silently merge or deduplicate them. Even for one run, the session is
 complete; extracting a bare result is an explicit consumer choice that loses
 the request and other run outcomes.
-A valid result with zero findings is successful. The default strategy is
-`joint` for each runner group without an explicit strategy. If that runner
-cannot apply the group's reviewers jointly, validation fails and the caller
-must select a compatible strategy for that group.
+A valid result with zero findings is successful.
 
 ## Output formats
 
@@ -177,7 +178,8 @@ HTML. Filtering affects findings only; keep run outcomes, failures, original
 summaries and original finding counts visible. Distinguish a successful empty
 result, a filter with no matches and an incomplete or failed review. Rendering
 a valid partial or failed artifact succeeds as a rendering operation;
-consumers inspect the saved review status to assess coverage.
+consumers inspect the saved review status to assess coverage. The CLI option
+syntax for selecting severity remains open.
 
 Proposed exit behavior:
 

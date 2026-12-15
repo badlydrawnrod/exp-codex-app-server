@@ -33,7 +33,7 @@ The names are provisional. Only some have corresponding Python types today.
 | Term | Meaning |
 | --- | --- |
 | Reviewer | A review definition that specifies what to examine and how to examine it. Examples include Grug, Skeptic, a TOML check, or the `bugprone` check. |
-| Review runner | The mechanism that executes reviewers. Examples include Codex and `clang-tidy`. A runner may execute one or more compatible reviewers in a run. |
+| Review runner | The mechanism that executes reviewers. Examples include Codex and `clang-tidy`. A runner declares compatible reviewers, supported strategies and a default strategy. |
 | Review strategy | Determines how reviewers assigned to one runner are grouped and applied, for example independently, sequentially or together. |
 | Review request | The target, scope, selected reviewers, runner choices or resolution policy, per-runner strategies and guidance. |
 | Review run | One execution attempt by a review runner for one or more reviewers. It may succeed, fail or be cancelled. |
@@ -69,9 +69,10 @@ on both sides of a review.
   outcomes. Grouping currently lives in the
   [session CLI](../hacks/review_threads_json.py).
 - **Driven API.** The core calls a review runner through an async callable.
-  Each runner declares which reviewers it can execute. A reviewer may require
-  a runner; otherwise runner resolution can use the configured default if it
-  is compatible. A qualified reviewer selector can bind a specific runner.
+  Each runner declares which reviewers it can execute, which strategies it
+  supports and its default strategy. A reviewer may require a runner;
+  otherwise runner resolution can use the configured default if it is
+  compatible. A qualified reviewer selector can bind a specific runner.
   The Codex runner owns skill discovery and turn handling. Its
   optional diagnostics stay outside the shared progress contract.
 - **Observation.** Callers own asyncio tasks and can cancel them. Runners
