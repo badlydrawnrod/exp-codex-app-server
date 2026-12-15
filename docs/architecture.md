@@ -34,8 +34,8 @@ The names are provisional. Only some have corresponding Python types today.
 | --- | --- |
 | Reviewer | A review definition that specifies what to examine and how to examine it. Examples include Grug, Skeptic, a TOML check, or the `bugprone` check. |
 | Review runner | The mechanism that executes reviewers. Examples include Codex and `clang-tidy`. A runner may execute one or more compatible reviewers in a run. |
-| Review strategy | Determines how the requested reviewers are assigned to runs and runner executions, for example independently, sequentially or together. |
-| Review request | The target, scope, selected reviewers, runner choice or resolution policy, strategy and guidance. |
+| Review strategy | Determines how reviewers assigned to one runner are grouped and applied, for example independently, sequentially or together. |
+| Review request | The target, scope, selected reviewers, runner choices or resolution policy, per-runner strategies and guidance. |
 | Review run | One execution attempt by a review runner for one or more reviewers. It may succeed, fail or be cancelled. |
 | Review result (`ReviewResult`) | The validated outcome of a successful review run, including summaries and findings attributed to reviewers. Zero findings is a valid result. |
 | Review session | The original request and its runs, including their outcomes and known source identities. A session can partially succeed. |
@@ -62,8 +62,9 @@ These are design goals. The [current experiments](#shared-review-path)
 implement parts of them. The core owns the domain model and the contracts
 on both sides of a review.
 
-- **Driving API.** CLI, web and Python callers choose reviewers, resolve a
-  compatible runner and apply a strategy through shared operations. The core
+- **Driving API.** CLI, web and Python callers choose reviewers, resolve
+  compatible runners, group reviewers by runner and apply a strategy to each
+  group through shared operations. The core
   runs one review or groups runs into a session and accounts for their
   outcomes. Grouping currently lives in the
   [session CLI](../hacks/review_threads_json.py).

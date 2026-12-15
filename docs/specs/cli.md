@@ -11,20 +11,22 @@ The CLI has two responsibilities:
 
 | Command | Responsibility |
 | --- | --- |
-| `review run TARGET --reviewer REVIEWER [--reviewer REVIEWER ...] [--runner RUNNER] [--strategy STRATEGY] [--format FORMAT]` | Run the requested review and write its selected output to stdout. `STRATEGY` is `independent`, `sequential` or `joint`; `FORMAT` is `json` (default), `markdown` or `html`. Progress and diagnostics go to stderr. |
+| `review run TARGET --reviewer REVIEWER [--reviewer REVIEWER ...] [--runner RUNNER] [--strategy RUNNER:STRATEGY ...] [--format FORMAT]` | Run the requested review and write its selected output to stdout. `STRATEGY` is `independent`, `sequential` or `joint`; `FORMAT` is `json` (default), `markdown` or `html`. Progress and diagnostics go to stderr. |
 | `review render INPUT --format FORMAT` | Validate a saved artifact and write a Markdown or HTML report to stdout without invoking a review runner. `INPUT` may be a file or `-` for stdin. |
 
 Examples, using `review` as a placeholder executable name:
 
 ```sh
 review run ./repository --reviewer grug --reviewer skeptic \
-  --runner codex --strategy independent > review.json
+  --runner codex --strategy codex:independent > review.json
 review run ./repository --reviewer grug --reviewer skeptic \
-  --runner codex --strategy independent --format markdown > review.md
+  --runner codex --strategy codex:independent --format markdown > review.md
 review run ./repository --reviewer grug --reviewer skeptic \
-  --runner codex --strategy independent --format html > review.html
+  --runner codex --strategy codex:independent --format html > review.html
 review run ./repository --reviewer pyproject > pyproject-review.json
-review run ./repository --reviewer clang-tidy:bugprone --reviewer codex:grug --strategy independent > mixed-review.json
+review run ./repository --reviewer clang-tidy:bugprone --reviewer clang-tidy:performance \
+  --reviewer codex:grug --reviewer codex:architect \
+  --strategy clang-tidy:independent --strategy codex:joint > mixed-review.json
 review render review.json --format markdown > review.md
 review render review.json --format html > review.html
 ```
@@ -59,29 +61,42 @@ starting runs if any reviewer has no resolvable compatible runner. This lets
 one request use reviewers with different runners by qualifying them
 individually.
 
-The strategy determines how the reviewers are assigned to runs and runner
-executions:
+Resolve each reviewer to a runner, then group reviewers by runner. Each group
+has its own strategy. `--strategy RUNNER:STRATEGY` may be repeated to select a
+strategy for a runner group. If omitted for a group, its strategy defaults to
+`joint`. The selected runner must support that strategy; the CLI fails before
+starting runs if it does not. Do not silently substitute another strategy.
+Reject duplicate strategy assignments for one runner and assignments for
+runners that have no selected reviewers.
+
+The strategy determines how the reviewers in each runner group are assigned
+to runs and executions:
 
 | Strategy | Runs and runner execution | Outcomes |
 | --- | --- | --- |
-| `independent` | One run and a separate runner execution context per reviewer, using that reviewer's resolved runner. Runs may execute concurrently. | Attempt every run even if another fails. Each run has its own result or failure. Preserve request order in the session even if runs finish in a different order. |
-| `sequential` | One run per reviewer in request order, using each reviewer's resolved runner. Reuse a shared execution context when consecutive runs use the same runner and it supports that context. | Stop after the first failed run; do not start later runs. Preserve earlier results and the failure. Keep the full ordered request so unattempted reviewers remain visible. |
-| `joint` | One run applies all selected reviewers together through one runner. All reviewers must resolve to the same runner, and that runner must support joint application. | Record one run outcome. Attribute findings to reviewers when the runner reports attribution; do not imply independent per-reviewer outcomes. |
+| `independent` | One run and a separate runner execution context per reviewer in the group. Runs may execute concurrently. | Attempt every run in the group even if another fails. Each run has its own result or failure. Preserve reviewer request order in the session even if runs finish in a different order. |
+| `sequential` | One run per reviewer in request order within the group. Reuse a shared execution context when the runner supports it. | Stop after the first failed run in the group; do not start later runs in that group. Preserve earlier results and the failure. Keep the full ordered request so unattempted reviewers remain visible. |
+| `joint` | One run applies all reviewers in the group together through that group's runner. | Record one run outcome. Attribute findings to reviewers when the runner reports attribution; do not imply independent per-reviewer outcomes. |
+
+Each runner group has its own run outcomes. A failure in one group does not
+prevent other groups from running. Preserve the original reviewer request
+order in the session, regardless of group execution order.
 
 Validate reviewer IDs, runner compatibility and strategy requirements before
 starting any run. A review runner is an execution mechanism, not a review
-definition; a strategy controls grouping, order and failure behavior, not
-which reviewers were requested.
+definition; a strategy controls grouping, order and failure behavior within
+one runner group, not which reviewers were requested.
 
-The session records the strategy, ordered reviewer request, resolved runner
-for each run and any shared execution context. Findings from different runs
-remain separate and attributed; the command does not silently merge or
-deduplicate them. Even for one run, the session is complete; extracting a
-bare result is an explicit consumer choice that loses the request and other
-run outcomes.
-A valid result with zero findings is successful. The proposed default
-strategy is `joint`; if the requested reviewers cannot be run jointly through
-one runner, validation fails and the caller must select a compatible strategy.
+The session records the ordered reviewer request, resolved runner for each
+reviewer, strategy for each runner group and any shared execution context.
+Findings from different runs remain separate and attributed; the command does
+not silently merge or deduplicate them. Even for one run, the session is
+complete; extracting a bare result is an explicit consumer choice that loses
+the request and other run outcomes.
+A valid result with zero findings is successful. The default strategy is
+`joint` for each runner group without an explicit strategy. If that runner
+cannot apply the group's reviewers jointly, validation fails and the caller
+must select a compatible strategy for that group.
 
 ## Output formats
 
