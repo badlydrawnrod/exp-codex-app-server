@@ -21,14 +21,17 @@ review run ./repository > review.json
 review run ./repository --format markdown > review.md
 review run ./repository --format html > review.html
 review render review.json --format markdown > review.md
+review render review.json --format html > review.html
 ```
 
 `run` defaults to JSON. With `--format markdown` or `--format html`, it renders
 the just-completed review directly through the same report path used by
 `render`. It writes only the selected format; choosing a report does not also
 write JSON. JSON remains available when requested and can be retained or
-passed to another tool, then rendered later without Codex. Rendering a human
-report uses the current source tree for code context.
+passed to another tool, then rendered later without Codex. During `run`, the
+CLI captures source excerpts and known source identity into the artifact.
+`render` uses those saved excerpts and does not read source paths from the
+artifact or access the filesystem for source context.
 
 `run` accepts a target, scope, one or more review lenses, and optional
 guidance. It records the request, reviewer identity, run boundaries and each
@@ -52,9 +55,14 @@ offline rendering.
 
 When JSON is selected, the artifact is self-describing and versioned, and
 preserves enough context to understand what was requested, which runs
-completed or failed, and what each successful run returned. It includes
-finding locations and the review target. It need not contain source excerpts:
-downstream tools can use the locations with their own source access.
+completed or failed, and what each successful run returned. It includes the
+review target and finding locations. Each location includes a bounded source
+excerpt when its source can be read, plus the identity of the captured source
+when known. Record whether that source is known to match what the reviewer
+examined. Keep the excerpt and identity with that location and run. Mark
+unknown identity explicitly. A digest can check supplied bytes but cannot
+retrieve them; record a retrievable reference such as a Git revision or blob
+when available.
 
 Keep findings, attribution, summaries, request, coverage and run outcomes in
 the artifact. Do not put progress messages or presentation markup in JSON.
@@ -65,18 +73,33 @@ The exact field names and compatibility policy, plus cancellation
 representation, remain open. Experimental artifact identifiers and finding
 references are not yet stable contracts.
 
-## Markdown and HTML excerpts
+## Capturing and rendering excerpts
 
-Human reports show code around cited locations. Resolve locations against the
-current source tree for the review target, including a few surrounding lines
-(three before and after by default). Use the same lookup for direct rendering
-from `run` and for `render` of saved JSON. Read only files within the review
-target; finding paths outside that target produce no excerpt.
+Finding paths in the artifact are canonical, review-root-relative paths using
+`/` separators; they are never absolute. During `run`, capture the cited lines
+and a few surrounding lines (three before and after by default) from the
+source identified for that location's side. Keep the excerpt's first and last
+line numbers with its text. Do not substitute the current working tree when
+the location refers to another source, such as an unavailable base revision.
+When the exact reviewed bytes are unknown, an excerpt may still capture useful
+context from the unambiguous source for that side; mark its identity and
+relationship to the reviewed bytes accordingly. If the source for that side
+is ambiguous or cannot be read, preserve the location and mark the excerpt
+unavailable.
 
-The excerpt is current source context at report time. It may differ from the
-bytes the reviewer saw, just as terminal output can become stale after a file
-edit. Do not present it as a saved or verified copy of the reviewed source.
-If the file or cited lines are unavailable, show the location without code.
+For capture, reject absolute paths, drive or UNC prefixes, backslashes, and
+paths with empty, `.` or `..` components. Resolve the candidate and confirm
+that the resolved file remains within the review target before reading it.
+This check includes symlink targets: a symlink may resolve within the target,
+but one that resolves outside it produces no excerpt. Missing, unreadable or
+non-regular files also produce no excerpt. The recorded target describes the
+request; it does not authorize later filesystem access by `render`.
+
+Render Markdown and HTML from the saved artifact, using the same excerpt for
+direct output from `run` and offline `render`. Label excerpts as captured
+source context. A captured excerpt does not prove the reviewer saw those exact
+bytes unless that is established. If the source or cited lines are unavailable,
+show the location and its source status without code.
 
 Render Markdown excerpts as fenced code blocks. Choose a fence longer than
 any backtick run in the excerpt so source text cannot terminate its own block.
@@ -114,6 +137,6 @@ Stopping `run` stops the process as it would any small CLI utility. No saved
 cancelled-run outcome is required, and an interrupted invocation may not
 produce a complete result.
 
-Before implementation, settle the artifact version policy. Source lookup
+Before implementation, settle the artifact version policy. Source capture
 must remain scoped to the review target and run, as in the
 [source identity guidance](../architecture.md#identifying-the-reviewed-source).
