@@ -35,6 +35,8 @@ Implement the proposed command contract, including:
 - A package that can be invoked ephemerally with `uvx` against a different
   local checkout, and whose production code, tests and documented commands
   continue to work if `hacks/` is removed.
+- Bundled Codex reviewer definitions and skills ship as package resources and
+  are discovered from the installed CLI package, never from the target repo.
 
 The working tree is not locked or snapshotted. Stale findings and excerpts are
 accepted; record source identity only when known, and do not claim an excerpt
@@ -56,7 +58,10 @@ tests in `tests/` as pytest-style tests, with no imports from `hacks/` and no
 lockfile, canonical test command and contributor documentation to run pytest
 on `tests/` without requiring `hacks/`. Keep any existing `hacks/test_*.py`
 modules focused on their experiments; do not use them to establish the
-production CLI contract.
+production CLI contract. Package the Codex runner's built-in reviewer
+definitions and `SKILL.md` resources with the distribution. Resolve their
+paths from the installed package, not from the target repository; a
+same-named target skill must not satisfy or replace a bundled reviewer.
 
 ### Spec and experiment precedence
 
@@ -91,6 +96,12 @@ experimental checks only when their expectations agree with it.
   contributor instructions to use `uv run --locked pytest tests/` without
   requiring `hacks/`. Verify production tests import only production package
   APIs, never experimental scripts.
+- [ ] **Package bundled Codex reviewers** — Store built-in reviewer definitions
+  and `SKILL.md` files as package resources, include them in the built
+  distribution, and make the runner resolve their paths from the installed
+  package. Verify invocation with a target repo that has no local skills and
+  one that has a same-named local skill; the packaged reviewer must be selected
+  in both cases and the target copy must not add or replace CLI reviewers.
 - [ ] **Define shared contracts** — Introduce typed request, scope/source,
   reviewer, runner, applicability, run outcome and session values based on the
   finalized decisions. Preserve the successful `ReviewResult` for explicit
@@ -140,8 +151,10 @@ experimental checks only when their expectations agree with it.
   modules; separate optional runner dependencies if needed. Put CLI code in
   `src/exp_codex_app_server/` and configure its entry point in project
   packaging files; do not add files under `hacks/`. Build/install the package
-  and invoke it with `uvx` against a separate local checkout. Update owning
-  docs and examples to match actual behavior.
+  and invoke it with `uvx` against a separate local checkout. Confirm the
+  installed package contains the bundled reviewer resources and does not look
+  for them under the target path. Update owning docs and examples to match
+  actual behavior.
 - [ ] **Verify end to end** — Use fake runners and temporary Git repositories
   to cover scope resolution, preflight, all strategies, partial/failed
   sessions, source capture, rendering and exit behavior against the CLI

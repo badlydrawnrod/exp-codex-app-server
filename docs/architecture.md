@@ -80,8 +80,12 @@ on both sides of a review.
   reviewer/runner/scope combinations before starting runs. A reviewer may
   require a runner; otherwise runner resolution can use the configured default
   if it is compatible. A qualified reviewer selector can bind a specific runner.
-  The Codex runner owns skill discovery and turn handling. Its
-  optional diagnostics stay outside the shared progress contract.
+  The Codex runner owns skill discovery and turn handling. Bundled reviewer
+  definitions and skill files are package resources discovered from the
+  installed CLI package, never from the target repository; the target is review
+  input, not a source of CLI reviewers. Any future external skill source must
+  be explicit and recorded. Optional diagnostics stay outside the shared
+  progress contract.
 - **Observation.** Callers own asyncio tasks and can cancel them. Runners
   own cleanup. An optional callback supplies display messages. The task
   supplies the outcome independently of any transcript.

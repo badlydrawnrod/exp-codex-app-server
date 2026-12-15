@@ -136,6 +136,14 @@ such as `grug`, or qualified as `RUNNER:REVIEWER`, such as
 reviewer; `clang-tidy:bugprone` means the `bugprone` reviewer executed by the
 `clang-tidy` runner.
 
+The Codex runner's bundled reviewer definitions and skill files are supplied
+by the installed CLI package and discovered from package-owned resources.
+Resolve a bundled reviewer there, never by searching the target repository.
+A skill with the same name in the target cannot add, replace or shadow the
+packaged reviewer. The target supplies review input and source context, not
+the CLI's bundled reviewer definitions. Any future support for external
+reviewer skill sources requires an explicit option and recorded source.
+
 Treat a reviewer and runner as compatible only when the runner supports that
 reviewer and the reviewer permits that runner (or requires it).
 `--runner` explicitly selects one runner for every requested reviewer. Any
