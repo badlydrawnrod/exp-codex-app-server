@@ -82,6 +82,51 @@ experimental checks only when their expectations agree with it.
 
 ## Work
 
+### Stage checkpoints
+
+Each checkbox below is a stage. Complete its checkpoint before starting the
+next stage, and record evidence here. A stage is not complete just because its
+implementation or documentation change exists. Compare behavior with the
+accepted CLI spec and settled architecture; while a requirement remains
+proposed or a gate remains open, settle it in the owning documentation before
+implementing dependent behavior.
+
+For every stage, record:
+
+1. **Specification check:** The stage's concrete acceptance checks, their
+   outcomes, and what remains unverified.
+2. **Reviews:** Grug review for unnecessary complexity, Skeptic review for
+   specification alignment and credible failure cases, and Architect review
+   for component boundaries and public contracts. Record findings or that no
+   findings were raised; resolve actionable findings before proceeding, or
+   state the reason and consequence for an accepted deferral.
+3. **Enforcement:** The invariants the stage establishes and the proportionate
+   mechanical checks added where practical. Record the check and evidence, or
+   why an existing check suffices or enforcement would cost more than it saves.
+   Do not encode unresolved requirements as policy.
+4. **Plan reassessment:** Recheck every remaining stage against what was
+   learned. Update scope, order, dependencies, checks and assumptions when
+   implementation reveals a simpler route or invalidates the plan. Keep the
+   next action current.
+
+Checkpoint log (add a row after each stage; link detailed evidence or record
+it directly):
+
+| Stage | Specification evidence and open gaps | Grug / Skeptic / Architect findings | Invariants and mechanical enforcement | Plan changes and next action |
+| --- | --- | --- | --- | --- |
+| Settle contract gates | Pending | Pending | Pending | Pending |
+| Establish the production test boundary | Pending | Pending | Pending | Pending |
+| Package bundled Codex reviewers | Pending | Pending | Pending | Pending |
+| Define shared contracts | Pending | Pending | Pending | Pending |
+| Resolve targets and scopes | Pending | Pending | Pending | Pending |
+| Preflight reviewer requests | Pending | Pending | Pending | Pending |
+| Orchestrate sessions | Pending | Pending | Pending | Pending |
+| Capture and serialize evidence | Pending | Pending | Pending | Pending |
+| Implement shared report rendering | Pending | Pending | Pending | Pending |
+| Expose and package the commands | Pending | Pending | Pending | Pending |
+| Verify end to end | Pending | Pending | Pending | Pending |
+| Close the plan | Pending | Pending | Pending | Pending |
+
 - [ ] **Settle contract gates** — Record decisions in the owning spec or
   architecture before implementing dependent behavior. Decide the artifact
   version and compatibility policy; package and executable names; the initial
