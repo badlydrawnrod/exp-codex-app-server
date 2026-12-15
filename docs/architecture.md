@@ -192,6 +192,14 @@ it cannot recover them or prove what the runner read. A saved excerpt can
 preserve evidence when source bytes are unavailable. Scope captures to their
 run so another run cannot silently supply evidence.
 
+The selected diff defines which changes a review should assess. A runner may
+inspect the full target tree at the scope's head snapshot for context; a path
+filter narrows which changes findings should address, not which files can
+provide context. Findings may cite unchanged code or another file when it
+explains an issue caused by a scoped change. Keep the selected base and head
+source identities with the run so findings and excerpts can be interpreted
+against the right snapshots.
+
 **Single-user assumption.** The user accepts the consequences of changing
 files during a review. For a finding known to refer to the working file,
 we could capture its fingerprint and lines when the finding becomes

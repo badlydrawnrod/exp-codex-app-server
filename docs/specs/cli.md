@@ -34,6 +34,7 @@ review run ./repository --reviewer pyproject > pyproject-review.json
 review run ./repository --reviewer grug --path src/ --path docs/architecture.md
 review run ./repository --reviewer grug --changes
 review run ./repository --reviewer grug --branch
+review run ./repository --reviewer grug --branch --base main
 review run ./repository --reviewer grug --branch --changes
 review run ./repository --reviewer grug --base main --head feature
 review run ./repository --reviewer grug --pr 42
@@ -76,18 +77,28 @@ Scope selectors are:
 
 | Selector | Meaning |
 | --- | --- |
-| No selector | Review the whole repository. |
-| `--path PATH` | Review only the selected files and directories. May be combined with another scope selector to narrow it. |
-| `--changes` | Review staged, unstaged and relevant untracked local changes relative to `HEAD`. |
-| `--branch` | Review committed changes on the current branch relative to its known base. Excludes local uncommitted changes. Resolve the base from a uniquely associated PR when available, otherwise from the repository's configured default branch. `--base REF` overrides the resolved base. |
-| `--branch --changes` | Review committed changes on the current branch and local staged, unstaged and relevant untracked changes. |
-| `--base REF --head REF` | Review committed changes on the head ref since its merge base with the base ref. Both refs are required. |
-| `--pr PR` | Review the changes for the identified pull request, using its base and head from the configured hosting provider. |
+| No selector | Review the whole repository at the current working tree. |
+| `--path PATH` | Limit findings to the selected files and directories. By itself, review their current working-tree content; with another scope selector, narrow that scope to those paths. |
+| `--changes` | Review the diff from `HEAD` to the current working tree, including staged, unstaged and relevant untracked changes. |
+| `--branch` | Review committed changes from the merge base of the current branch and the repository's configured default branch to the current branch's `HEAD`. Excludes local uncommitted changes. `--base REF` overrides the default branch. |
+| `--branch --changes` | Review the diff from the merge base of the current branch and the repository's configured default branch to the current working tree. This includes committed branch changes plus staged, unstaged and relevant untracked changes. |
+| `--base REF --head REF` | Review committed changes from the merge base of the base ref and head ref to the head ref. Both refs are required. |
+| `--pr PR` | Review changes from the merge base of the pull request's base and head to its head, using refs resolved from the configured hosting provider. |
+
+For change scopes, the runner receives the selected diff and may inspect the
+complete target repository at the scope's head snapshot for context. For
+current-working-tree scopes, that context is the current working tree; for
+committed branch, explicit-ref and PR reviews, it is the selected head ref.
+`--path` filters which paths are in scope for findings; it does not prevent
+reading other target files for context. Findings must be relevant to the
+requested scope: for change scopes, address the selected changes; for path-only
+scopes, concern the selected paths. They may cite unchanged lines or other
+files that explain the issue. Do not report unrelated pre-existing issues.
 
 `--changes`, `--branch`, an explicit `--base`/`--head` comparison and `--pr`
 select different source scopes and cannot otherwise be combined. `--path` can
 narrow any of them. `--changes` may be combined with `--branch` as shown above.
-If a branch base, ref, or pull request cannot be resolved, fail before
+If a default branch, ref, or pull request cannot be resolved, fail before
 starting review runs with a diagnostic suggesting an explicit selector; do
 not silently broaden the scope to the whole repository. The configured
 hosting provider and default branch are determined from repository
