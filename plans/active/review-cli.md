@@ -309,7 +309,9 @@ it directly):
 ## Next action
 
 Resolve the contract gates first: artifact compatibility, package and
-executable names, and the initial PR/default-branch resolution policy. Keep
-the plan active until those choices are recorded or their deferral and
-consequence are explicitly accepted. Then define the shared request/session
-contracts before implementing CLI parsing or runner orchestration.
+executable names, and the initial PR/default-branch resolution policy. Record
+the decisions in the owning docs or obtain explicit acceptance of any deferral
+and its consequence. Then establish the production test boundary, package the
+bundled Codex reviewers, and define the shared request/session contracts.
+Follow the remaining stages in order, using the [acceptance mapping](#acceptance-coverage)
+to record verification evidence at each checkpoint.
