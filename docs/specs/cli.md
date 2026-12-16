@@ -308,3 +308,85 @@ produce a complete result.
 Before implementation, settle the artifact version policy. Source capture
 must remain scoped to the review target and run, as in the
 [source identity guidance](../architecture.md#identifying-the-reviewed-source).
+
+## Behavioural acceptance criteria
+
+These checks describe observable outcomes for the proposed contract above.
+Use controlled runners and temporary Git repositories where possible. A check
+can cover several IDs, but verification should account for each ID and record
+any gaps. The IDs identify behaviours independently of test names or internal
+types. The unresolved decisions above still need to be settled before checks
+that depend on them can be completed.
+
+### Target and scope
+
+| ID | Given / when | Then |
+| --- | --- | --- |
+| SCOPE-01 | From a directory outside the CLI checkout, run against a relative target or `.` | Resolve the target from the process working directory. Review the selected checkout and record it in the session. |
+| SCOPE-02 | Run without a scope selector | Review current working-tree content across the target. With repeated `--path` values alone, limit findings to the union of those paths. |
+| SCOPE-03 | Add paths to a change scope | Narrow findings to those paths while allowing the runner to inspect other files for context. Supply the selected diff and head source. |
+| SCOPE-04 | Supply a `--path` value that is absolute, drive-prefixed, UNC, contains a backslash or an empty, `.` or `..` component, or resolves outside the target | Reject the selection before starting a runner. |
+| SCOPE-05 | The working tree contains staged, unstaged and relevant untracked changes; run with `--changes` | Review the diff from HEAD to the working tree, including all three kinds of change. Use the working tree for head context. |
+| SCOPE-06 | The branch has committed changes and the working tree has local changes; run with `--branch` | Review the merge-base-to-HEAD diff against the configured default branch. Exclude local changes and use HEAD for head context. With `--base REF`, use that ref instead of the default. |
+| SCOPE-07 | Run with `--branch --changes` | Review the diff from the merge base to the working tree, including committed branch changes and local changes. |
+| SCOPE-08 | Run with `--base BASE --head HEAD` while local files differ from HEAD | Review the merge-base-to-head diff and use the selected head ref for context. Record the resolved refs. |
+| SCOPE-09 | Run with a PR whose base and head resolve through the configured provider | Review the merge-base-to-head diff using the selected head source. Record the provider, PR identity and resolved refs. |
+| SCOPE-10 | Combine incompatible selectors, omit one of the explicit base/head pair, or fail to resolve a required default branch, ref or PR | Fail before any runner starts. Emit a diagnostic on stderr and no result. For resolution failures, suggest an explicit selector. Do not broaden the scope. |
+
+### Preflight and reviewer selection
+
+| ID | Given / when | Then |
+| --- | --- | --- |
+| PREF-01 | Request multiple reviewers in a known order, using qualified and unqualified selectors | Resolve each compatible runner using the selector, required runner or configured default as specified above. Preserve request order in the session. |
+| PREF-02 | Supply `--runner` and a qualified reviewer naming a different runner, an unknown reviewer, or a reviewer with no compatible runner | Reject the request before starting any runner. Compatibility requires agreement from both reviewer and runner. |
+| PREF-03 | A selected reviewer or runner does not support the requested scope kind | Reject the request before execution, even if another reviewer supports it. |
+| PREF-04 | A supported reviewer has no matching input in the selected scope | Record that reviewer as not applicable. Do not start work for that reviewer or count it as a failure or a successful empty review. |
+| PREF-05 | A target contains a skill with the same name as a bundled Codex reviewer, or lacks local skills entirely | Resolve the bundled reviewer from the installed package in both cases. Target skills cannot add or shadow bundled reviewers. |
+| PREF-06 | Select a strategy explicitly or rely on a configured default | Use the selected strategy for that runner group. Reject duplicate assignments, unselected runners, unsupported strategies or a missing required default before execution. |
+| PREF-07 | Supply an unqualified option, a runner-qualified option, or a value containing `=` | Apply an unqualified option to every selected runner and a qualified option only to its group. Split at the first `=`. Reject unknown options, invalid values, unselected runners or unsupported options before execution. |
+
+### Execution and coverage
+
+| ID | Given / when | Then |
+| --- | --- | --- |
+| RUN-01 | Independent reviewers include a failing run and another applicable reviewer | Attempt both in separate execution contexts. Preserve request order even if completion order differs. |
+| RUN-02 | Sequential reviewers include a not-applicable reviewer followed by an applicable one | Record the first as not applicable and continue to the next. Reuse the execution context when supported. |
+| RUN-03 | A sequential run fails before a later applicable reviewer | Do not start the later run. Preserve earlier results, the failure and the ordered request so unattempted reviewers remain visible. |
+| RUN-04 | A joint group contains applicable and not-applicable reviewers | Start one run for only the applicable reviewers. Record the others as not applicable. Retain the joint outcome and reported finding attribution without implying independent outcomes. |
+| RUN-05 | No reviewers in a group have applicable input | Start no runner execution for that group. Record applicability and do not make the command fail solely for this reason. |
+| RUN-06 | One runner group fails while another has applicable work | Continue the other group. Preserve each group's outcomes, strategy, options and any shared execution context. |
+| RUN-07 | A successful run returns zero findings, or multiple runs report similar findings | Treat the empty result as successful. Keep findings from different runs separate and attributed. Record the full session even for a single run. |
+
+### Saved evidence and reports
+
+| ID | Given / when | Then |
+| --- | --- | --- |
+| ART-01 | Produce JSON from a completed, partial or failed review with recorded outcomes | Emit a versioned, self-describing session containing the target, requested and resolved scope, ordered reviewers, runners, strategies, options, coverage, run outcomes, summaries, findings and attribution. Include run failures. Exclude progress and presentation markup. |
+| ART-02 | A finding cites lines in an identifiable source on its location side | Capture the cited lines with up to three surrounding lines on each side by default. Store the excerpt's first and last line numbers, text, known source identity and whether it is known to match the reviewed bytes with that location and run. Record a retrievable revision or blob when available. |
+| ART-03 | The exact bytes read by the runner are unknown or working files change during review | Mark the relationship to reviewed bytes as unknown unless established. Context may be captured from the unambiguous source for that side. Do not claim an exact match without evidence. |
+| ART-04 | The location source is ambiguous, unavailable or unreadable, or cited lines cannot be obtained | Preserve the location and mark context unavailable. Never substitute working-tree content for an unavailable base or other source. Mark unknown identity explicitly. |
+| ART-05 | A finding path is absolute, has a drive or UNC prefix, backslash, empty, `.` or `..` component, or resolves outside the target through a symlink | Do not read it for an excerpt. An in-target symlink may be read if it resolves to a regular, readable file. Missing or non-regular files yield no excerpt. |
+| REP-01 | Render a saved artifact after removing or changing the source checkout, with no runner available | Render from the artifact alone. Do not invoke a runner or access source paths. File and stdin inputs produce the same report for the same artifact. |
+| REP-02 | Render the same session directly with `run` and offline with `render` | Produce deterministic output for each format using the same captured context, coverage and attribution. Label excerpts as captured source context. Show location and source status without code when unavailable. |
+| REP-03 | A Markdown excerpt contains backtick runs | Use a fence longer than any backtick run in the excerpt so its content stays inside the code block. |
+| REP-04 | An HTML report contains source or review text with HTML or script syntax | Escape the text. Produce a complete standalone document with embedded CSS, links from the contents to runs and findings, and links back to the overview. Highlight with Pygments where a lexer is known and use plain text otherwise. |
+| REP-05 | Apply an exact severity filter to Markdown or HTML, including a filter with no matches | Show only matching findings. Retain original counts, summaries, coverage, outcomes and failures. Distinguish no matches from an empty success, not-applicable reviewers and incomplete reviews. |
+
+### Command outcomes
+
+| ID | Given / when | Then |
+| --- | --- | --- |
+| CLI-01 | Run without a format, or select Markdown or HTML | Write only the selected format to stdout, defaulting to JSON. Send progress and diagnostics to stderr. Report formats do not also write JSON. |
+| CLI-02 | Request a severity filter with JSON output | Reject the invocation. JSON output without a filter contains the full session. |
+| CLI-03 | A run completes, or records a partial or failed session | Return 0 for completion and 1 for partial or failed sessions. Emit the selected format in either case. No applicable reviewers alone does not cause failure. |
+| CLI-04 | The invocation is invalid or fails before a review can be recorded | Return nonzero, write a diagnostic to stderr and emit no result. |
+| CLI-05 | Render unreadable input or an invalid artifact | Return nonzero with a diagnostic on stderr and no report. Rendering a valid artifact, including a partial or failed session, returns 0. |
+| CLI-06 | Interrupt `run` | Stop the process. A complete artifact or saved cancelled-run outcome is not required. |
+
+### Installed distribution
+
+| ID | Given / when | Then |
+| --- | --- | --- |
+| PKG-01 | Install or invoke the distribution with `uvx` against a separate local checkout | Launch the settled executable and review the caller-selected target. Resolve bundled reviewer resources from the installed package. |
+| PKG-02 | Remove `hacks/` from a copy of the project | The package still builds, the CLI and production tests work, and documented production commands do not require `hacks/`. Production tests use pytest and do not import experiments. |
+| PKG-03 | Use core operations or render without Codex or web modules | These operations remain usable without importing those modules. |
