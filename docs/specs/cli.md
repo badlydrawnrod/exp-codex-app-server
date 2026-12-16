@@ -1,9 +1,8 @@
 # Review CLI
 
-**Status: Proposed.** The CLI should make review output usable by people and
-other programs. This records the requested JSON, Markdown and HTML outputs;
-it does not authorize implementation. The executable name and artifact schema
-remain open.
+**Status: Accepted.** The CLI makes review output usable by people and other
+programs. This contract is accepted for implementation; implementation and
+verification status are tracked separately in the active plan.
 
 ## Run once, use later
 
@@ -21,9 +20,11 @@ The CLI is primarily for reviewing a local repository selected by the caller.
 the one containing or installing the CLI. Resolve a relative `TARGET` from
 the process's current working directory; `.` means that directory. The CLI
 does not infer the review target from its installation location. The
-distribution and executable names remain open.
+distribution is `exp-codex-app-server`, matching the existing Python project
+distribution. Its installed executable is `review`, with `run` and `render`
+subcommands. Invoke it with `uvx --from exp-codex-app-server review ...`.
 
-Examples, using `review` as a placeholder executable name:
+Examples:
 
 ```sh
 review run ./repository --reviewer grug
@@ -41,7 +42,7 @@ review run ./repository --reviewer grug --branch --base main
 review run ./repository --reviewer grug --branch --changes
 review run ./repository --reviewer grug --base main --head feature
 review run ./repository --reviewer grug --pr 42
-uvx --from REVIEW_DISTRIBUTION REVIEW_EXECUTABLE run /work/other-repo --reviewer grug
+uvx --from exp-codex-app-server review run /work/other-repo --reviewer grug
 review run ./repository --reviewer grug --runner codex \
   --option codex:guidance="Focus on public API risks" \
   --format markdown --severity high > high-findings.md
@@ -54,9 +55,8 @@ review render review.json --format markdown --severity high > review.md
 review render review.json --format html > review.html
 ```
 
-The `uvx` example uses placeholders for the not-yet-selected distribution and
-executable names. It shows that the CLI can be launched ephemerally and
-directed at a separate local checkout.
+The `uvx` example shows that the CLI can be launched ephemerally and directed
+at a separate local checkout.
 
 `run` defaults to JSON. With `--format markdown` or `--format html`, it renders
 the just-completed review directly through the same report path used by
@@ -120,12 +120,24 @@ excerpt is the exact text the runner read unless that is established.
 `--changes`, `--branch`, an explicit `--base`/`--head` comparison and `--pr`
 select different source scopes and cannot otherwise be combined. `--path` can
 narrow any of them. `--changes` may be combined with `--branch` as shown above.
+GitHub is the initial pull-request provider. The GitHub repository is selected
+from the target checkout's `origin` remote; the URL must identify a GitHub
+repository. Use the installed `gh` CLI and its authenticated GitHub API
+connection to resolve repository metadata and PRs. Resolve the default branch
+from the repository's current GitHub metadata, and resolve a PR's base and
+head commit OIDs and identity from that PR's GitHub record. Make the selected
+commits available to Git diff and source-context operations without changing
+the target checkout's branch or working files. If `origin` is absent, does not
+identify GitHub, `gh` is unavailable or cannot access the repository, or a
+required commit cannot be resolved, fail before starting review runs. Do not
+silently fall back to a local tracking branch or another provider. Additional
+providers and remote-selection configuration require a later contract change.
+
 If a default branch, ref, or pull request cannot be resolved, fail before
 starting review runs with a diagnostic suggesting an explicit selector; do
-not silently broaden the scope to the whole repository. The configured
-hosting provider and default branch are determined from repository
-configuration. The request and the resolved refs, provider and PR identity
-are recorded in the session so consumers can tell what was examined.
+not silently broaden the scope to the whole repository. The request and the
+resolved refs, provider and PR identity are recorded in the session so
+consumers can tell what was examined.
 
 A reviewer defines what to examine and how to examine it. A review runner
 executes a reviewer using an appropriate mechanism. A reviewer may require a
@@ -235,9 +247,15 @@ the artifact. Do not put progress messages or presentation markup in JSON.
 Run failures belong in the artifact. Invalid CLI input or a failure before a
 review can be recorded produces a diagnostic on stderr and no result.
 
-The exact field names and compatibility policy, plus cancellation
-representation, remain open. Experimental artifact identifiers and finding
-references are not yet stable contracts.
+The JSON artifact identifies itself with `format: "exp-codex-review-session"`
+and `schema_version: 1`. Schema version is an integer major version. Within a
+major version, fields may be added when they are optional and do not change
+existing field meanings; consumers ignore unknown fields. Removing or
+renaming a field, changing its meaning or type, or adding a required field
+requires a new major schema version. Renderers reject unrecognized major
+versions with a diagnostic. Experimental artifact identifiers and finding
+references are not stable contracts. How cancellation is represented remains
+open because an interrupted CLI invocation does not need to save an outcome.
 
 ## Capturing and rendering excerpts
 
@@ -305,8 +323,7 @@ Stopping `run` stops the process as it would any small CLI utility. No saved
 cancelled-run outcome is required, and an interrupted invocation may not
 produce a complete result.
 
-Before implementation, settle the artifact version policy. Source capture
-must remain scoped to the review target and run, as in the
+Source capture must remain scoped to the review target and run, as in the
 [source identity guidance](../architecture.md#identifying-the-reviewed-source).
 
 ## Behavioural acceptance criteria

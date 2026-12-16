@@ -22,8 +22,9 @@ remains uncertain?
 The [two JSON commands](specs/SPEC.md#review-output) still have distinct
 outputs and do not produce the richer session. The immediate direction is an
 end-to-end path that records request and outcomes, then emits JSON or renders
-a report directly. Saved JSON can be consumed independently later. The format
-and migration remain open.
+a report directly. Saved JSON can be consumed independently later. The CLI
+contract defines the artifact envelope and major-version compatibility
+policy; the shape of future cross-version migration remains open.
 
 ## Review vocabulary
 
@@ -127,10 +128,13 @@ and compatibility checks as the format evolves.
 ## Open questions and experiments
 
 The experiments support the boundaries above; their artefacts and identifiers
-are prototypes. Open questions include the JSON format and compatibility
-policy, durable finding identity, source capture and snapshot retrieval,
-resolution of hosting providers and default branch references for scopes,
-cancellation in saved sessions, and how to generate and assess concrete changes.
+are prototypes. The accepted CLI contract now defines the first JSON schema
+version and compatibility policy, and selects GitHub through the target's
+`origin` remote for pull-request and default-branch resolution. Remaining open
+questions include durable finding identity, source snapshot retrieval,
+cancellation in saved sessions, and how to generate and assess concrete
+changes. See the [CLI contract](specs/cli.md) for its selected distribution,
+executable and GitHub resolution behavior.
 
 ## Shared review path
 

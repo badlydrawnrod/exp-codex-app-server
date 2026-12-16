@@ -182,7 +182,7 @@ it directly):
 
 | Stage | Specification evidence and open gaps | Grug / Skeptic / Architect findings | Invariants and mechanical enforcement | Plan changes and next action |
 | --- | --- | --- | --- | --- |
-| Settle contract gates | Pending | Pending | Pending | Pending |
+| Settle contract gates | No behavioral IDs are assigned to this gate. `docs/specs/cli.md` now settles package `exp-codex-app-server`, executable `review`, artifact `format` and integer `schema_version: 1`, additive optional-field compatibility within a major version, rejection of unknown major versions, and GitHub/`origin`/`gh` resolution for default branch and PR identity/OIDs. | Grug found no complexity beasts worth flagging. Skeptic found no contract gap; runtime availability, authentication and commit-resolution failures are explicitly fail-closed before runs. Architect found no boundary issue; provider resolution remains at the CLI/provider edge and the core stays provider-independent. | No mechanical rule is proportionate for textual contract choices. Manually cross-checked CLI examples, scope-failure behavior, artifact output rules and architecture open questions against the settled decisions. | No scope or order changes. Next: establish the production test boundary, then package bundled reviewers and define shared contracts. |
 | Establish the production test boundary | Pending | Pending | Pending | Pending |
 | Package bundled Codex reviewers | Pending | Pending | Pending | Pending |
 | Define shared contracts | Pending | Pending | Pending | Pending |
@@ -195,7 +195,7 @@ it directly):
 | Verify end to end | Pending | Pending | Pending | Pending |
 | Close the plan | Pending | Pending | Pending | Pending |
 
-- [ ] **Settle contract gates** — Record decisions in the owning spec or
+- [x] **Settle contract gates** — Record decisions in the owning spec or
   architecture before implementing dependent behavior. Decide the artifact
   version and compatibility policy; package and executable names; the initial
   pull-request provider and how provider/default-branch refs are discovered.
@@ -286,9 +286,10 @@ it directly):
 ## Evidence
 
 - Planning baseline: `git status --short` was clean.
-- Current contract: [docs/specs/cli.md](../../docs/specs/cli.md) is Proposed;
-  it explicitly leaves executable naming and artifact version policy open
-  and describes provider/default-branch resolution as repository-configured.
+- Planning-time contract: [docs/specs/cli.md](../../docs/specs/cli.md) was
+  Proposed and left executable naming and artifact version policy open; it
+  described provider/default-branch resolution as repository-configured. The
+  contract gate above records how those questions were settled.
 - Experiment inventory: [docs/specs/SPEC.md](../../docs/specs/SPEC.md#review-output)
   and [docs/architecture.md](../../docs/architecture.md#shared-review-path)
   describe prototypes, not the target contract. For example,
@@ -305,13 +306,17 @@ it directly):
   the package should eventually be runnable with `uvx` against another local
   checkout.
 - No implementation or tests were run while creating this plan.
+- Contract gate completed on 2026-12-16: the CLI spec and architecture now
+  record the distribution/executable names, schema v1 compatibility policy,
+  and initial GitHub provider/default-branch/PR resolution behavior. This was
+  a documentation-only stage; no implementation, tests or live GitHub/`gh`
+  integration were run. Provider runtime behavior remains to be verified by
+  the scope-resolution and end-to-end stages.
 
 ## Next action
 
-Resolve the contract gates first: artifact compatibility, package and
-executable names, and the initial PR/default-branch resolution policy. Record
-the decisions in the owning docs or obtain explicit acceptance of any deferral
-and its consequence. Then establish the production test boundary, package the
-bundled Codex reviewers, and define the shared request/session contracts.
-Follow the remaining stages in order, using the [acceptance mapping](#acceptance-coverage)
-to record verification evidence at each checkpoint.
+The contract gates are settled. Establish the production test boundary, then
+package the bundled Codex reviewers and define the shared request/session
+contracts. Follow the remaining stages in order, using the
+[acceptance mapping](#acceptance-coverage) to record verification evidence at
+each checkpoint.
