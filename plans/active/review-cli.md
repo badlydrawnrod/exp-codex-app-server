@@ -87,14 +87,16 @@ experimental checks only when their expectations agree with it.
 Each checkbox below is a stage. Complete its checkpoint before starting the
 next stage, and record evidence here. A stage is not complete just because its
 implementation or documentation change exists. Compare behavior with the
-accepted CLI spec and settled architecture; while a requirement remains
-proposed or a gate remains open, settle it in the owning documentation before
+CLI spec and settled architecture. The developer accepted the behavioural
+criteria. Settle open contract decisions in the owning documentation before
 implementing dependent behavior.
 
 For every stage, record:
 
-1. **Specification check:** The stage's concrete acceptance checks, their
-   outcomes, and what remains unverified.
+1. **Specification check:** Check the acceptance IDs assigned to the stage
+   in the mapping below. Record each ID's test or other evidence, command or
+   scenario, outcome and any remaining gap in the checkpoint log. A test may
+   cover several IDs if the evidence identifies each one.
 2. **Reviews:** Grug review for unnecessary complexity, Skeptic review for
    specification alignment and credible failure cases, and Architect review
    for component boundaries and public contracts. Record findings or that no
@@ -108,6 +110,72 @@ For every stage, record:
    learned. Update scope, order, dependencies, checks and assumptions when
    implementation reveals a simpler route or invalidates the plan. Keep the
    next action current.
+
+### Acceptance coverage
+
+The [behavioural acceptance criteria](../../docs/specs/cli.md#behavioural-acceptance-criteria)
+are authoritative. The mapping below assigns a primary stage and identifies
+the evidence to collect. It does not duplicate or change the spec. Supporting
+checks may run in earlier stages and be reused when their inputs remain valid.
+
+All IDs are initially unverified. Record the test name or evidence location,
+command or scenario, result and any gap for each ID in the checkpoint log.
+At the end-to-end stage, reconcile the IDs against the spec and rerun affected
+checks. Do not close the plan with missing or failing checks unless the
+developer explicitly accepts a deferral with its consequence and follow-up.
+
+| Primary stage | Acceptance ID | Evidence to collect |
+| --- | --- | --- |
+| Package bundled Codex reviewers | PREF-05 | Resolve packaged reviewers against targets with missing and shadowing skills. |
+| Resolve targets and scopes | SCOPE-01 | Resolve a relative target and `.` from outside the CLI checkout. |
+| Resolve targets and scopes | SCOPE-02 | Check whole-tree and repeated path-only scope. |
+| Resolve targets and scopes | SCOPE-03 | Check path narrowing of a change scope and access to other context. |
+| Resolve targets and scopes | SCOPE-04 | Reject unsafe `--path` values before a runner starts. |
+| Resolve targets and scopes | SCOPE-05 | Inspect staged, unstaged and untracked changes against HEAD. |
+| Resolve targets and scopes | SCOPE-06 | Check committed branch diff, exclusion of local changes and base override. |
+| Resolve targets and scopes | SCOPE-07 | Check branch plus working-tree diff. |
+| Resolve targets and scopes | SCOPE-08 | Check explicit refs and head context despite local changes. |
+| Resolve targets and scopes | SCOPE-09 | Check provider-resolved PR refs and recorded identity. |
+| Resolve targets and scopes | SCOPE-10 | Check conflicting selectors and unresolved refs or PRs; assert no runner starts. |
+| Preflight reviewer requests | PREF-01 | Check runner resolution and request order. |
+| Preflight reviewer requests | PREF-02 | Reject unknown or incompatible reviewers and runner mismatches before execution. |
+| Preflight reviewer requests | PREF-03 | Reject unsupported scope kinds before execution. |
+| Preflight reviewer requests | PREF-04 | Record supported reviewers without matching input as not applicable. |
+| Preflight reviewer requests | PREF-06 | Check strategy overrides, defaults and invalid assignments. |
+| Preflight reviewer requests | PREF-07 | Check option routing, values containing `=` and invalid options. |
+| Orchestrate sessions | RUN-01 | Check independent execution contexts, attempts and request order. |
+| Orchestrate sessions | RUN-02 | Check sequential continuation past not-applicable reviewers. |
+| Orchestrate sessions | RUN-03 | Check sequential stopping and visible unattempted reviewers. |
+| Orchestrate sessions | RUN-04 | Check joint membership, outcome and attribution. |
+| Orchestrate sessions | RUN-05 | Check no execution for an all-not-applicable group. |
+| Orchestrate sessions | RUN-06 | Check continuation across groups after failure. |
+| Orchestrate sessions | RUN-07 | Check empty success and separation of similar findings. |
+| Capture and serialize evidence | ART-01 | Inspect full JSON for completed, partial and failed sessions. |
+| Capture and serialize evidence | ART-02 | Check excerpt bounds, identity and relationship to reviewed bytes. |
+| Capture and serialize evidence | ART-03 | Check unknown identity and changed working files without claiming a match. |
+| Capture and serialize evidence | ART-04 | Check unavailable sources and lines without working-tree substitution. |
+| Capture and serialize evidence | ART-05 | Check unsafe paths, symlinks and non-regular files. |
+| Implement shared report rendering | REP-01 | Render from a saved artifact without the source checkout or runner. |
+| Implement shared report rendering | REP-02 | Compare direct and offline reports for the same session. |
+| Implement shared report rendering | REP-03 | Check fencing with backticks in source. |
+| Implement shared report rendering | REP-04 | Check escaping, local navigation, embedded CSS and highlighting fallback. |
+| Implement shared report rendering | REP-05 | Check exact severity filtering and unchanged counts and outcomes. |
+| Expose and package the commands | CLI-01 | Check stdout format and stderr progress and diagnostics. |
+| Expose and package the commands | CLI-02 | Reject severity filtering with JSON. |
+| Expose and package the commands | CLI-03 | Check exit codes and output for completed, partial and failed runs. |
+| Expose and package the commands | CLI-04 | Check invalid invocations produce diagnostics and no result. |
+| Expose and package the commands | CLI-05 | Check invalid render input and successful rendering of partial sessions. |
+| Expose and package the commands | CLI-06 | Check interruption does not require a saved outcome. |
+| Expose and package the commands | PKG-01 | Invoke the built distribution with `uvx` against a separate checkout. |
+| Verify end to end | PKG-02 | Build and run production tests and commands with `hacks/` absent. |
+| Expose and package the commands | PKG-03 | Check core and render imports without Codex or web modules. |
+
+The contract-gate stage settles decisions needed by these checks. The test
+boundary and shared-contract stages establish the test setup and data
+contracts used by later stages. They should record their own evidence without
+claiming behavioural IDs have passed before the corresponding checks run.
+The end-to-end stage reviews coverage of the entire matrix, and closure checks
+that its evidence is current.
 
 Checkpoint log (add a row after each stage; link detailed evidence or record
 it directly):
@@ -200,7 +268,8 @@ it directly):
   installed package contains the bundled reviewer resources and does not look
   for them under the target path. Update owning docs and examples to match
   actual behavior.
-- [ ] **Verify end to end** — Use fake runners and temporary Git repositories
+- [ ] **Verify end to end** — Reconcile every acceptance ID with the spec and
+  checkpoint evidence. Use fake runners and temporary Git repositories
   to cover scope resolution, preflight, all strategies, partial/failed
   sessions, source capture, rendering and exit behavior against the CLI
   spec. Run focused pytest checks, then `uv run --locked pytest tests/`;
@@ -208,7 +277,8 @@ it directly):
   Record exact commands, results and remaining unverified provider or platform
   cases here. Treat existing experimental tests as references only where
   their expectations agree with the spec.
-- [ ] **Close the plan** — Compare implementation with every success criterion,
+- [ ] **Close the plan** — Check the acceptance mapping for complete, current
+  evidence or explicitly accepted deferrals. Compare implementation with every success criterion,
   transfer lasting decisions to their owning docs, summarize verification,
   and remove this active plan in the same change per
   [the plan guide](../README.md#maintain-and-close-the-plan).
