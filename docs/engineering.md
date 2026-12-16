@@ -65,6 +65,22 @@ a proposal authorises the work. Its status can remain proposed. Reuse prior
 approval. Resolve conflicts with accepted requirements before changing them.
 Track implementation and verification separately.
 
+### Make behaviour verifiable
+
+For a lasting contract, include explicit behavioural acceptance criteria in
+the owning spec. Give each criterion a stable ID and state the observable
+outcome for a named input or situation. Make clear which command, option or
+operation the criterion applies to so it can be read independently.
+
+Use Given/When/Then for interactions where the sequence matters. Tables or
+short invariants work well for simpler cases. Include relevant success,
+failure, empty and boundary cases. Keep unresolved decisions visible and
+avoid specifying implementation details unless they are part of the contract.
+
+For example, a criterion for an invalid `--path` should name `--path`, describe
+the invalid value and say that no runner starts. Use the ID when linking the
+criterion to [plan verification](../plans/README.md#trace-acceptance-criteria).
+
 ## Writing for people and agents
 
 Update the document that owns the answer. Keep progress in the request or
