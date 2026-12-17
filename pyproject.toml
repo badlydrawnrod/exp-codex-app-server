@@ -15,6 +15,11 @@ dependencies = [
     "uvicorn>=0.56.0",
 ]
 
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+]
+
 [project.scripts]
 exp-codex-app-server = "exp_codex_app_server:main"
 

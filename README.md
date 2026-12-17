@@ -7,14 +7,17 @@ and the [Repo OS philosophy](docs/philosophy.md). Interfaces may change.
 ## Repository commands
 
 Use Python 3.14 or newer and uv. From the repository root, install the locked
-dependencies and run the local tests.
+dependencies and run the production test suite. Production tests live in
+`tests/`, use pytest and import only `exp_codex_app_server` APIs. They do not
+depend on the experimental `hacks/` directory.
 
 ```bash
 uv sync --locked
-uv run --locked python -m unittest discover -s hacks -v
+uv run --locked pytest tests/
 ```
 
-The lifecycle tests use a stub review operation and need no Codex credentials.
+The production test suite needs no Codex credentials. Experimental scripts and
+tests under `hacks/` are separate from this canonical suite.
 Codex reviews require a working local Codex setup. For contributor guidance,
 start with [AGENTS.md](AGENTS.md).
 

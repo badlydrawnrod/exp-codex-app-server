@@ -22,10 +22,12 @@ return different shapes.
 
 ## Check a change
 
-Run focused checks from the repository root. The local suite needs no Codex credentials.
+Run production tests from the repository root. They use pytest under `tests/`,
+import production package APIs only, and need no Codex credentials. Experimental
+tests in `hacks/` are not the canonical suite.
 
 ```bash
-uv run --locked python -m unittest discover -s hacks -v
+uv run --locked pytest tests/
 ```
 
 See [setup](README.md#repository-commands). Report [what you checked](docs/engineering.md#verification-evidence),

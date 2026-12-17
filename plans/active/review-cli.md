@@ -183,7 +183,7 @@ it directly):
 | Stage | Specification evidence and open gaps | Grug / Skeptic / Architect findings | Invariants and mechanical enforcement | Plan changes and next action |
 | --- | --- | --- | --- | --- |
 | Settle contract gates | No behavioral IDs are assigned to this gate. `docs/specs/cli.md` now settles package `exp-codex-app-server`, executable `review`, artifact `format` and integer `schema_version: 1`, additive optional-field compatibility within a major version, rejection of unknown major versions, and GitHub/`origin`/`gh` resolution for default branch and PR identity/OIDs. | Grug found no complexity beasts worth flagging. Skeptic found no contract gap; runtime availability, authentication and commit-resolution failures are explicitly fail-closed before runs. Architect found no boundary issue; provider resolution remains at the CLI/provider edge and the core stays provider-independent. | No mechanical rule is proportionate for textual contract choices. Manually cross-checked CLI examples, scope-failure behavior, artifact output rules and architecture open questions against the settled decisions. | No scope or order changes. Next: establish the production test boundary, then package bundled reviewers and define shared contracts. |
-| Establish the production test boundary | Pending | Pending | Pending | Pending |
+| Establish the production test boundary | No behavioral IDs are assigned to this setup stage. Added `tests/test_production_boundary.py`; its imports are `exp_codex_app_server.*` only. `uv lock` resolved 23 packages and added pytest 9.2.0 plus its dependencies. `uv run --locked pytest tests/` passed (1 test). | Grug found no complexity beasts worth flagging. Skeptic found no test/production boundary leak or hidden Codex requirement. Architect found no dependency-direction issue; the smoke test imports the package API and does not load experiment modules. | Canonical pytest command targets only `tests/`; the test uses the installed/editable production package. README and AGENTS document that `hacks/` tests are experimental and outside the production suite. No additional AST import rule was added; the small test tree and focused command make the boundary direct and reviewable. | No scope or order changes. Next: package bundled Codex reviewers, then define the shared contracts. |
 | Package bundled Codex reviewers | Pending | Pending | Pending | Pending |
 | Define shared contracts | Pending | Pending | Pending | Pending |
 | Resolve targets and scopes | Pending | Pending | Pending | Pending |
@@ -203,7 +203,7 @@ it directly):
   cannot be stabilized, the installed command cannot be named, or PR scope
   cannot ship against an assumed provider. Verify the plan against the updated
   docs before proceeding.
-- [ ] **Establish the production test boundary** — Add production tests under
+- [x] **Establish the production test boundary** — Add production tests under
   `tests/` using pytest-style tests, add pytest to the development dependency
   group, and refresh the lockfile. Update the canonical test command and
   contributor instructions to use `uv run --locked pytest tests/` without
@@ -312,11 +312,18 @@ it directly):
   a documentation-only stage; no implementation, tests or live GitHub/`gh`
   integration were run. Provider runtime behavior remains to be verified by
   the scope-resolution and end-to-end stages.
+- Production test boundary completed on 2026-12-17: added pytest as a dev
+  dependency and refreshed `uv.lock`; added a package-only pytest smoke test;
+  updated README and AGENTS to use `uv run --locked pytest tests/`. The
+  canonical command passed with 1 test. The initial assertion expected an
+  exact formatting string and failed; it was narrowed to verify the rendered
+  title and content, after which the suite passed. `git diff --check` passed.
+  No Codex credentials or `hacks/` files were needed.
 
 ## Next action
 
-The contract gates are settled. Establish the production test boundary, then
-package the bundled Codex reviewers and define the shared request/session
-contracts. Follow the remaining stages in order, using the
+The contract gates and production test boundary are settled. Package the
+bundled Codex reviewers, then define the shared request/session contracts.
+Follow the remaining stages in order, using the
 [acceptance mapping](#acceptance-coverage) to record verification evidence at
 each checkpoint.
