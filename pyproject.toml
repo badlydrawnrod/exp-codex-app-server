@@ -21,7 +21,7 @@ dev = [
 ]
 
 [project.scripts]
-exp-codex-app-server = "exp_codex_app_server:main"
+review = "exp_codex_app_server.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.10.10,<0.11.0"]

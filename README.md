@@ -1,8 +1,9 @@
 # exp-codex-app-server
 
-Run read-only reviews from the command line or a local web app.
-These Python SDK experiments explore [composable tools](docs/architecture.md#composable-review-tools)
-and the [Repo OS philosophy](docs/philosophy.md). Interfaces may change.
+The installed `review` command runs read-only reviews. The `hacks/` directory
+contains separate Python SDK and web experiments exploring
+[composable tools](docs/architecture.md#composable-review-tools) and the
+[Repo OS philosophy](docs/philosophy.md); those interfaces may change.
 
 ## Repository commands
 
@@ -22,6 +23,27 @@ Codex reviews require a working local Codex setup. For contributor guidance,
 start with [AGENTS.md](AGENTS.md).
 
 ## Review a repository
+
+The installed `review` command can target any local Git checkout, including
+one outside this project. From a checkout of this project, install the
+package and run it with `uv`; `uvx` can also launch the packaged command
+ephemerally:
+
+```bash
+uv run --locked review run /path/to/repository --reviewer grug --format markdown
+uvx --from exp-codex-app-server review run /path/to/repository --reviewer grug
+review render review.json --format html
+```
+
+`run` writes JSON by default. Select `markdown` or `html` to write that report
+instead. Progress and diagnostics go to stderr. Save JSON to render it later;
+`review render - --format markdown` reads an artifact from stdin. A completed
+review exits 0, while a partial or failed review emits its full selected
+output and exits 1. Invalid requests and artifacts emit a stderr diagnostic
+without a report. See the [accepted CLI contract](docs/specs/cli.md) for
+scope, strategy, option and exit behavior.
+
+### Try the experimental scripts
 
 The CLI and web app call Grug, Skeptic and the other perspectives
 “reviewers”. In the [architecture vocabulary](docs/architecture.md#review-vocabulary),

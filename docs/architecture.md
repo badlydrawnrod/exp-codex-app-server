@@ -142,8 +142,9 @@ executable and GitHub resolution behavior.
 
 ## Shared review path
 
-These are the current experiments. Earlier standalone examples can have
-their own models, prompts and execution paths.
+The installed CLI uses the shared production path below. Rows that point into
+`hacks/` describe separate experiments; they do not define the production
+command contract.
 
 | To change | Start here |
 | --- | --- |
@@ -156,9 +157,9 @@ their own models, prompts and execution paths.
 | Run one review | [review_operation.py](../src/exp_codex_app_server/review_operation.py) prepares a runner-specific `RunnerReviewRequest` and calls the supplied runner. It carries the resolved scope, routed options and execution-context ID. The core imports neither Codex nor web code. |
 | Deterministic review | [pyproject_reviewer.py](../hacks/pyproject_reviewer.py) currently combines the TOML check with its execution. See [how to run it](../README.md#try-a-review-without-codex). |
 | Bundled review definitions and Codex execution | The production [Codex runner](../src/exp_codex_app_server/runners/codex.py) owns the reviewer registry, prompt, read-only Codex turn, diagnostics and response validation. Its [skill resolver](../src/exp_codex_app_server/runners/skills.py) loads package resources from `runners/reviewer_skills/`. The scripts in `hacks/` remain experiments. See [skill locations](skills.md#runtime-reviewers). |
-| Saved intent and sources | [review_artifact.py](../hacks/review_artifact.py) prototypes a session with declared intent and run-scoped captures. The review commands do not yet produce it. |
+| Saved intent and sources | [review_artifact.py](../src/exp_codex_app_server/review_artifact.py) captures run-scoped excerpts and reads/writes the versioned `ReviewSession` artifact. The installed CLI uses this boundary for JSON and offline rendering. |
 | Independent selection | [select_findings.py](../hacks/select_findings.py) prototypes a selection; [propose_fixes.py](../hacks/propose_fixes.py) consumes it and restates recommendations without generating patches. |
-| CLI output | The [proposed CLI contract](specs/cli.md) separates review JSON from offline rendering. [Compare both current runners](specs/SPEC.md#review-output) before choosing a parser. |
+| CLI output | [cli.py](../src/exp_codex_app_server/cli.py) implements the accepted [`review run` and `review render` contract](specs/cli.md). It coordinates shared resolution, preflight, orchestration, evidence capture and rendering; Codex is imported only for an applicable run. |
 | Offline reports | [report_view.py](../src/exp_codex_app_server/report_view.py) selects findings for [Markdown](../src/exp_codex_app_server/markdown_report.py) or [HTML](../src/exp_codex_app_server/html_report.py) from either the versioned `ReviewSession` or legacy result inputs. Saved sessions render only embedded source context; HTML is standalone and uses embedded Pygments CSS. The experimental `render_review.py` remains separate. |
 | HTML for live reviews | [use_skills_html_highlighted.py](../hacks/use_skills_html_highlighted.py) renders reports and also has a separate runner. Excerpts read the current checkout, which may differ from the reviewed revision. |
 | Web sessions and cancellation | [interactive_review_fastapi.py](../hacks/interactive_review_fastapi.py) owns the task, queue, cleanup and Datastar patches. See [lifecycle tests](../hacks/test_interactive_review_fastapi.py). |
@@ -173,12 +174,15 @@ original scope and evidence.
 
 ### Running one review
 
-The [single-result CLI](../hacks/review_json.py) uses legacy terminology:
+The installed [CLI](../src/exp_codex_app_server/cli.py) maps `review run` and
+`review render` arguments into the shared production contracts and operations.
+The accepted [CLI contract](specs/cli.md) uses `--runner` for execution
+mechanisms and repeatable `--reviewer` options for review definitions.
+
+The separate [single-result experiment](../hacks/review_json.py) uses legacy terminology:
 `--engine` selects an execution mechanism and `--reviewer` selects a review
 definition. It passes both, plus the target directory, scope and guidance to
 `run_review`. For example, the TOML check cannot interpret free-text guidance.
-The proposed CLI contract uses `--runner` for the execution mechanism and
-repeatable `--reviewer` options for review definitions.
 
 The current experimental callable is named `Reviewer` and takes a request
 and an async activity callback. In the proposed vocabulary, it serves as a
