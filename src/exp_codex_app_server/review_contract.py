@@ -122,6 +122,7 @@ class RunnerDefinition(ReviewModel):
     input_kinds: frozenset[InputKind]
     strategies: frozenset[Strategy] = Field(min_length=1)
     default_strategy: Strategy | None = None
+    supports_shared_context: bool = False
 
     @model_validator(mode="after")
     def validate_default_strategy(self) -> Self:

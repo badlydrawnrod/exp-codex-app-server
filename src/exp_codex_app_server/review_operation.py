@@ -3,19 +3,22 @@
 from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 from typing import Literal
+from uuid import uuid4
 
 from pydantic import BaseModel, DirectoryPath, Field
 
-from .review_contract import ReviewResult
+from .review_contract import ResolvedScope, ResolvedSource, ReviewResult, RunnerOption, ScopeRequest
 
 type ReviewScope = Literal["repository", "current_changes"]
 
 
 class RunnerReviewRequest(BaseModel, frozen=True, extra="forbid"):
     repo_path: DirectoryPath
-    lenses: tuple[str, ...] = Field(min_length=1)
-    scope: ReviewScope
-    guidance: str
+    reviewers: tuple[str, ...] = Field(min_length=1)
+    resolved_scope: ResolvedScope
+    options: tuple[RunnerOption, ...] = ()
+    guidance: str = ""
+    context_id: str = Field(min_length=1)
 
 
 type ActivityCallback = Callable[[str], Awaitable[None]]
@@ -44,8 +47,12 @@ async def run_review(
         raise TypeError("Pass lens names as a list or tuple, even for a single lens")
     request = RunnerReviewRequest(
         repo_path=repo_path.expanduser().resolve(),
-        lenses=tuple(dict.fromkeys(lenses)),
-        scope=scope,
+        reviewers=tuple(dict.fromkeys(lenses)),
+        resolved_scope=ResolvedScope(
+            request=ScopeRequest(kind="repository" if scope == "repository" else "changes"),
+            head=ResolvedSource(side="head", kind="working_tree"),
+        ),
         guidance=guidance,
+        context_id=uuid4().hex,
     )
     return await reviewer(request, on_activity)

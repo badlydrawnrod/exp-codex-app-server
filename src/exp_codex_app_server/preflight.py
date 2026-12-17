@@ -42,6 +42,7 @@ class RunnerGroup(BaseModel, frozen=True, extra="forbid"):
     reviewers: tuple[str, ...]
     strategy: Strategy
     options: tuple[RunnerOption, ...] = ()
+    supports_shared_context: bool = False
 
 
 class PreflightPlan(BaseModel, frozen=True, extra="forbid"):
@@ -208,6 +209,7 @@ def preflight_review(
             reviewers=tuple(reviewers_by_runner[runner_id]),
             strategy=strategy_by_runner[runner_id],
             options=tuple(routed_options[runner_id]),
+            supports_shared_context=runners[runner_id].supports_shared_context,
         )
         for runner_id in selected_runners
     )
@@ -235,6 +237,7 @@ def unrestricted_runner(
     *,
     strategies: frozenset[Strategy] = frozenset({"independent", "sequential", "joint"}),
     default_strategy: Strategy | None = "independent",
+    supports_shared_context: bool = False,
 ) -> RunnerDefinition:
     """Convenience declaration for a runner supporting every CLI scope."""
     return RunnerDefinition(
@@ -246,6 +249,7 @@ def unrestricted_runner(
         input_kinds=frozenset({"repository", "paths", "diff"}),
         strategies=strategies,
         default_strategy=default_strategy,
+        supports_shared_context=supports_shared_context,
     )
 
 

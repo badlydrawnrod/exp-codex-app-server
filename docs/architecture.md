@@ -72,11 +72,15 @@ on both sides of a review.
   caller-selected local checkout, which may be separate from where the CLI
   package is installed or invoked. The target is explicit request data; the
   core does not infer it from the package location. The core runs one review
-  or groups runs into a session and accounts for their outcomes. Grouping
-  currently lives in the [session CLI](../hacks/review_threads_json.py).
+  or groups runs into a session and accounts for their outcomes.
+  [orchestrate.py](../src/exp_codex_app_server/orchestrate.py) executes the
+  preflighted groups, preserves request order and records per-reviewer
+  coverage. Committed-head reviews use a temporary detached Git worktree,
+  while working-tree scopes read the caller's checkout directly.
 - **Driven API.** The core calls a review runner through an async callable.
   Each runner declares which reviewers and scope inputs it can execute, which
-  strategies it supports and its default strategy. Each reviewer declares
+  strategies it supports and its default strategy, and whether it can reuse a
+  shared execution context. Each reviewer declares
   which scope and input kinds it can assess. Reject known unsupported
   reviewer/runner/scope combinations before starting runs. A reviewer may
   require a runner; otherwise runner resolution can use the configured default
@@ -145,9 +149,10 @@ their own models, prompts and execution paths.
 | --- | --- |
 | Data and generated schema | [review_contract.py](../src/exp_codex_app_server/review_contract.py) defines SDK-independent result, request, scope, source, reviewer and runner capability models. |
 | Request preflight | [preflight.py](../src/exp_codex_app_server/preflight.py) resolves reviewer/runner choices, capability support, strategies, option routing and applicability before execution. The [runner definitions](../src/exp_codex_app_server/runners/definitions.py) declare the bundled Codex capabilities; applicability checks are supplied by the caller because input matching belongs to each review definition. |
+| Session orchestration | [orchestrate.py](../src/exp_codex_app_server/orchestrate.py) executes applicable groups using independent, sequential or joint strategy semantics. It passes the resolved scope and selected-head checkout to each runner and validates outcomes into a `ReviewSession`. |
 | Target and Git scope resolution | [scope_resolution.py](../src/exp_codex_app_server/scope_resolution.py) resolves caller-relative repository targets, validates target-contained paths, and produces Git diffs and source references. Its provider interface keeps metadata lookup injectable; the initial [GitHub adapter](../src/exp_codex_app_server/providers/github.py) uses the target's `origin` and authenticated `gh` CLI. Fetching selected commits may update Git metadata, but does not switch branches or change working files. |
 | Session outcomes | [review_session.py](../src/exp_codex_app_server/review_session.py) defines the versioned `ReviewSession`, per-reviewer applicability and coverage, and validated run outcomes. `SessionResult` remains the smaller renderer input used by the existing report path. |
-| Run one review | [review_operation.py](../src/exp_codex_app_server/review_operation.py) prepares a runner-specific `RunnerReviewRequest` and calls the supplied runner. The core imports neither Codex nor web code. |
+| Run one review | [review_operation.py](../src/exp_codex_app_server/review_operation.py) prepares a runner-specific `RunnerReviewRequest` and calls the supplied runner. It carries the resolved scope, routed options and execution-context ID. The core imports neither Codex nor web code. |
 | Deterministic review | [pyproject_reviewer.py](../hacks/pyproject_reviewer.py) currently combines the TOML check with its execution. See [how to run it](../README.md#try-a-review-without-codex). |
 | Bundled review definitions and Codex execution | The production [Codex runner](../src/exp_codex_app_server/runners/codex.py) owns the reviewer registry, prompt, read-only Codex turn, diagnostics and response validation. Its [skill resolver](../src/exp_codex_app_server/runners/skills.py) loads package resources from `runners/reviewer_skills/`. The scripts in `hacks/` remain experiments. See [skill locations](skills.md#runtime-reviewers). |
 | Saved intent and sources | [review_artifact.py](../hacks/review_artifact.py) prototypes a session with declared intent and run-scoped captures. The review commands do not yet produce it. |
