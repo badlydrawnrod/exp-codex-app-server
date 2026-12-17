@@ -2,9 +2,19 @@
 
 from html import escape
 
-from .report_view import report_sections, report_title
+from pygments import highlight
+from pygments.formatters import HtmlFormatter
+from pygments.lexers import get_lexer_for_filename
+from pygments.util import ClassNotFound
+
+from .report_view import (
+    report_sections,
+    report_title,
+    session_details as get_session_details,
+    validate_severity,
+)
 from .review_contract import Finding, ReviewResult, Severity, SourceLocation
-from .review_session import SessionResult
+from .review_session import ReviewSession, SessionResult
 from .review_source import Resolver, location_label, unverified
 
 
@@ -53,8 +63,35 @@ article a {display:inline-block;margin-top:1rem;font-size:.9rem}
 }
 """
 
+_PYGMENTS_STYLE = HtmlFormatter().get_style_defs(".highlight")
+
 
 def _location(location: SourceLocation, resolve: Resolver) -> str:
+    if location.context is not None:
+        context = location.context
+        if context.status == "captured":
+            label = f"Captured source context · lines {context.first_line}–{context.last_line}"
+            if context.revision:
+                label += f" · revision {context.revision}"
+            elif not context.identity_known:
+                label += " · source identity unknown"
+            try:
+                lexer = get_lexer_for_filename(location.path)
+            except ClassNotFound:
+                code = f"<pre><code>{escape(context.excerpt or '')}</code></pre>"
+            else:
+                code = f'<div class="highlight">{highlight(context.excerpt or "", lexer, HtmlFormatter(nowrap=True))}</div>'
+        else:
+            label = "Unavailable source context"
+            if not context.identity_known:
+                label += " · source identity unknown"
+            elif context.revision:
+                label += f" · revision {context.revision}"
+            code = ""
+        return (
+            f'<div class="location"><code>{escape(location_label(location))}</code>'
+            f"<small>{escape(label)}</small>{code}</div>"
+        )
     result = resolve(location)
     snippet = ""
     if result.excerpt is not None:
@@ -105,6 +142,26 @@ def _render_html_parts(
     content = []
     index = 0
     section_resolvers = run_resolvers or {}
+    if isinstance(review, ReviewSession):
+        nav.append('<a href="#coverage">Reviewer coverage</a>')
+        content.append('<section id="coverage"><h2>Reviewer coverage</h2><ul>')
+        applicability = {item.reviewer: item for item in review.applicability}
+        for item in review.coverage:
+            app = applicability[item.reviewer]
+            detail = f"{item.reviewer} · {item.runner} · {item.status}"
+            if app.status == "not_applicable":
+                detail += " · not applicable"
+            reason = item.reason or app.reason
+            if reason:
+                detail += f" · {reason}"
+            content.append(f"<li>{escape(detail)}</li>")
+        if not review.coverage:
+            content.append("<li>No reviewers were requested.</li>")
+        content.append("</ul></section>")
+        if not review.runs and any(item.status == "not_applicable" for item in review.coverage):
+            content.append(
+                '<p>No runner execution was needed because the requested reviewers had no applicable input.</p>'
+            )
     for number, section in enumerate(report_sections(review, severity, resolve), 1):
         if section.heading:
             label = escape(section.heading)
@@ -113,7 +170,16 @@ def _render_html_parts(
         if section.note:
             content.append(f"<p><strong>{escape(section.note)}</strong></p>")
         if section.review is None:
+            content.append('<a href="#overview">Back to overview ↑</a>')
             continue
+        if isinstance(review, (SessionResult, ReviewSession)):
+            original = len(section.review.findings)
+            shown = len(section.findings)
+            content.append(f"<p><strong>Findings shown:</strong> {shown} of {original}.</p>")
+            if severity is not None and original and not shown:
+                content.append(f"<p>No findings match severity {escape(severity)}.</p>")
+            elif original == 0 and isinstance(review, ReviewSession):
+                content.append("<p>No findings: successful empty result.</p>")
         if severity is not None:
             content.append("<h3>Original summaries (unfiltered)</h3>")
         content.append(f"<p>{escape(section.review.summary)}</p>")
@@ -138,13 +204,15 @@ def _render_html_parts(
             )
             finding_resolver = section_resolvers.get(number, resolve) if isinstance(review, SessionResult) else resolve
             content.append(_finding(index, finding, finding_resolver, interactive))
+        if section.heading:
+            content.append('<a href="#overview">Back to overview ↑</a>')
     if interactive:
         counts = {
             severity_name: sum(
                 finding.severity == severity_name
                 for run in review.runs
                 for finding in (run.result.findings if run.status == "completed" else ())
-            ) if isinstance(review, SessionResult) else sum(
+            ) if isinstance(review, (SessionResult, ReviewSession)) else sum(
                 finding.severity == severity_name for finding in review.findings
             )
             for severity_name in ("high", "medium", "low", "info")
@@ -165,12 +233,20 @@ def _render_html_parts(
     else:
         nav_prefix = ""
     navigation = f'<nav id="findings-navigation" aria-label="Findings">{nav_prefix}<strong>Findings shown · {index}</strong>{"".join(nav)}</nav>'
-    main = f'<main id="review-document"><header><h1>{title}</h1></header>{"".join(content)}</main>'
+    session_details = (
+        "".join(
+            f'<p><strong>{escape(label)}:</strong> {escape(value)}</p>'
+            for label, value in get_session_details(review)
+        )
+        if isinstance(review, ReviewSession)
+        else ""
+    )
+    main = f'<main id="review-document"><header><h1>{title}</h1>{session_details}</header>{"".join(content)}</main>'
     return title, navigation, main
 
 
 def render_html(
-    review: ReviewResult | SessionResult,
+    review: ReviewResult | SessionResult | ReviewSession,
     resolve: Resolver = unverified,
     *,
     severity: Severity | None = None,
@@ -178,13 +254,15 @@ def render_html(
     run_resolvers: dict[int, Resolver] | None = None,
 ) -> str:
     """Render a standalone report from the same fragments used by the web app."""
+    validate_severity(severity)
     title, navigation, main = _render_html_parts(
         review, resolve, severity=severity, interactive=interactive, run_resolvers=run_resolvers
     )
+    css = _STYLE + "\n" + _PYGMENTS_STYLE
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title}</title><style>{_STYLE}</style></head>
+<title>{title}</title><style>{css}</style></head>
 <body id="overview"><div class="layout">{navigation}{main}</div></body></html>'''
 
 
@@ -205,7 +283,7 @@ def render_html_fragments(
     # from their document head.
     navigation = navigation.replace(
         'aria-label="Findings">',
-        f'aria-label="Findings"><style>{_STYLE}</style>',
+        f'aria-label="Findings"><style>{_STYLE}{_PYGMENTS_STYLE}</style>',
         1,
     )
     main = main.replace('<main id="review-document">', '<div id="review-document">', 1)
