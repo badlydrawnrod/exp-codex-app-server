@@ -18,7 +18,7 @@ from ..review_contract import ReviewResult, review_schema
 from ..review_operation import (
     ActivityCallback,
     ReviewInterrupted,
-    ReviewRequest,
+    RunnerReviewRequest,
 )
 
 logger = logging.getLogger(__name__)
@@ -59,7 +59,7 @@ class CodexReviewer:
     on_trace: TraceCallback = _ignore
 
     async def __call__(
-        self, request: ReviewRequest, on_activity: ActivityCallback
+        self, request: RunnerReviewRequest, on_activity: ActivityCallback
     ) -> ReviewResult:
         unknown = set(request.lenses) - LENSES.keys()
         if unknown:
@@ -154,7 +154,7 @@ class CodexReviewer:
         return final_response
 
 
-def review_prompt(request: ReviewRequest, lenses: list[str]) -> str:
+def review_prompt(request: RunnerReviewRequest, lenses: list[str]) -> str:
     skill_mentions = " ".join(f"${name}" for name in lenses)
     scope_instruction = {
         "repository": "Review the entire repository.",

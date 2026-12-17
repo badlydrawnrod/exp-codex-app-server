@@ -11,7 +11,7 @@ from .review_contract import ReviewResult
 type ReviewScope = Literal["repository", "current_changes"]
 
 
-class ReviewRequest(BaseModel, frozen=True, extra="forbid"):
+class RunnerReviewRequest(BaseModel, frozen=True, extra="forbid"):
     repo_path: DirectoryPath
     lenses: tuple[str, ...] = Field(min_length=1)
     scope: ReviewScope
@@ -19,7 +19,7 @@ class ReviewRequest(BaseModel, frozen=True, extra="forbid"):
 
 
 type ActivityCallback = Callable[[str], Awaitable[None]]
-type Reviewer = Callable[[ReviewRequest, ActivityCallback], Awaitable[ReviewResult]]
+type Reviewer = Callable[[RunnerReviewRequest, ActivityCallback], Awaitable[ReviewResult]]
 
 
 class ReviewInterrupted(Exception):
@@ -42,7 +42,7 @@ async def run_review(
     """Await the result or cancel the task. Activity messages are for display."""
     if isinstance(lenses, str):
         raise TypeError("Pass lens names as a list or tuple, even for a single lens")
-    request = ReviewRequest(
+    request = RunnerReviewRequest(
         repo_path=repo_path.expanduser().resolve(),
         lenses=tuple(dict.fromkeys(lenses)),
         scope=scope,
