@@ -184,7 +184,7 @@ it directly):
 | --- | --- | --- | --- | --- |
 | Settle contract gates | No behavioral IDs are assigned to this gate. `docs/specs/cli.md` now settles package `exp-codex-app-server`, executable `review`, artifact `format` and integer `schema_version: 1`, additive optional-field compatibility within a major version, rejection of unknown major versions, and GitHub/`origin`/`gh` resolution for default branch and PR identity/OIDs. | Grug found no complexity beasts worth flagging. Skeptic found no contract gap; runtime availability, authentication and commit-resolution failures are explicitly fail-closed before runs. Architect found no boundary issue; provider resolution remains at the CLI/provider edge and the core stays provider-independent. | No mechanical rule is proportionate for textual contract choices. Manually cross-checked CLI examples, scope-failure behavior, artifact output rules and architecture open questions against the settled decisions. | No scope or order changes. Next: establish the production test boundary, then package bundled reviewers and define shared contracts. |
 | Establish the production test boundary | No behavioral IDs are assigned to this setup stage. Added `tests/test_production_boundary.py`; its imports are `exp_codex_app_server.*` only. `uv lock` resolved 23 packages and added pytest 9.2.0 plus its dependencies. `uv run --locked pytest tests/` passed (1 test). | Grug found no complexity beasts worth flagging. Skeptic found no test/production boundary leak or hidden Codex requirement. Architect found no dependency-direction issue; the smoke test imports the package API and does not load experiment modules. | Canonical pytest command targets only `tests/`; the test uses the installed/editable production package. README and AGENTS document that `hacks/` tests are experimental and outside the production suite. No additional AST import rule was added; the small test tree and focused command make the boundary direct and reviewable. | No scope or order changes. Next: package bundled Codex reviewers, then define the shared contracts. |
-| Package bundled Codex reviewers | Pending | Pending | Pending | Pending |
+| Package bundled Codex reviewers | PREF-05: `tests/test_codex_skills.py::test_bundled_skill_wins_when_target_skill_is_missing_or_shadows_it` covers a target with no skill and a same-name target skill; both select the package path. `test_reviewer_registry_and_skill_files_are_package_owned` checks all seven registry entries have nonempty package resources. `uv run --locked pytest tests/` passed (4 tests). `uv build --wheel` succeeded; wheel inspection found all seven `SKILL.md` files, and importing the resolver from the wheel extracted its resource with `importlib.resources`. Live Codex execution remains unverified. | Grug found no complexity beasts worth flagging; explicit package paths avoid discovery machinery. Skeptic found no package/target substitution path; direct `SkillInput` carries the package-owned path. The real Codex app-server turn was not exercised. Architect found no boundary issue; the adapter and resources are under `runners/`, and core modules do not import them. | Reviewer IDs are defined in `runners/catalog.py`; every selected skill path is checked against an installed package resource and passed directly as `SkillInput`. The resource directory lifetime covers the Codex turn. Tests cover missing and shadowing target skills; wheel inspection and zip import verify distribution inclusion and resource extraction. | Plan order remains valid. The runner attaches explicit package resources instead of consulting target skill discovery, making shadowing independent of server enumeration. Next: define shared contracts; retain live Codex execution as an end-to-end verification gap. |
 | Define shared contracts | Pending | Pending | Pending | Pending |
 | Resolve targets and scopes | Pending | Pending | Pending | Pending |
 | Preflight reviewer requests | Pending | Pending | Pending | Pending |
@@ -209,7 +209,7 @@ it directly):
   contributor instructions to use `uv run --locked pytest tests/` without
   requiring `hacks/`. Verify production tests import only production package
   APIs, never experimental scripts.
-- [ ] **Package bundled Codex reviewers** — Store built-in reviewer definitions
+- [x] **Package bundled Codex reviewers** — Store built-in reviewer definitions
   and `SKILL.md` files as package resources, include them in the built
   distribution, and make the runner resolve their paths from the installed
   package. Verify invocation with a target repo that has no local skills and
@@ -319,11 +319,21 @@ it directly):
   exact formatting string and failed; it was narrowed to verify the rendered
   title and content, after which the suite passed. `git diff --check` passed.
   No Codex credentials or `hacks/` files were needed.
+- Bundled reviewer packaging completed on 2026-12-17: moved the production
+  Codex adapter, reviewer registry and resource resolver under
+  `src/exp_codex_app_server/runners/`; copied all seven reviewer `SKILL.md`
+  files there as package resources; updated architecture and skill-location
+  docs. `uv run --locked pytest tests/` passed (4 tests), including PREF-05's
+  missing-skill and same-name-shadow cases. `uv build --wheel` succeeded; a
+  wheel inspection found all seven resources, and a zip import verified
+  `importlib.resources` can expose a skill path from the built wheel. No live
+  Codex turn was run, so the SDK's runtime handling of package-owned `SkillInput`
+  paths remains unverified for the end-to-end checkpoint.
 
 ## Next action
 
-The contract gates and production test boundary are settled. Package the
-bundled Codex reviewers, then define the shared request/session contracts.
-Follow the remaining stages in order, using the
+The contract gates, production test boundary and bundled reviewers are
+settled. Define the shared request/session contracts. Follow the remaining
+stages in order, using the
 [acceptance mapping](#acceptance-coverage) to record verification evidence at
 each checkpoint.
