@@ -287,6 +287,9 @@ unavailable, show the location and its source status without code.
 
 Render Markdown excerpts as fenced code blocks. Choose a fence longer than
 any backtick run in the excerpt so source text cannot terminate its own block.
+When the source filename identifies a known language, include a Markdown fence
+info string for that language so Markdown viewers can apply syntax highlighting.
+Leave the info string empty when the language is unknown.
 
 HTML reports are complete, navigable documents that work as a local file
 without a server, network access or external assets. Provide links from a
@@ -294,9 +297,12 @@ contents list to runs and findings, and links back to the overview. Preserve
 the same coverage, attribution and source context as Markdown.
 
 Syntax-highlight excerpts with Pygments. Choose a lexer from the known source
-filename where possible and use plain text when the language is unknown. Embed
-the required CSS in the document. Escape review text and source text; do not
-treat either as HTML or executable content.
+filename where possible and use plain text when the language is unknown.
+Preserve source whitespace and line breaks in code blocks. Use a readable
+foreground and background for both highlighted and plain code. Render
+single-backtick spans in finding prose as inline code. Embed the required CSS
+in the document. Escape review text and source text; do not treat either as
+HTML or executable content.
 
 ## Filtering and outcomes
 

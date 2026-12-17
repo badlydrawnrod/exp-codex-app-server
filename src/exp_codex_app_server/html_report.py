@@ -1,5 +1,6 @@
 """Standalone reports with native fragment navigation and no external assets."""
 
+import re
 from html import escape
 
 from pygments import highlight
@@ -50,7 +51,12 @@ b {background:#e8eef0;padding:.2rem .55rem;border-radius:5px;margin-right:.6rem}
 .low {background:#dff4ea;color:#135847}
 .location {border-top:1px solid #d5ded9;padding:.7rem 0}
 .location small {display:block}
-pre {overflow:auto;background:#1c3035;color:#f8f9f6;padding:1rem;border-radius:6px}
+pre {overflow:auto;background:#f3f5f4;color:#1c3035;padding:1rem;border-radius:6px;
+     white-space:pre;overflow-wrap:normal;tab-size:4;font: .9rem/1.55 ui-monospace,monospace}
+pre.highlight {background:#f3f5f4;color:#1c3035}
+pre code {font:inherit}
+p code {font:.9em ui-monospace,monospace;background:#edf1ef;color:#21433f;
+        padding:.08em .25em;border-radius:3px;white-space:break-spaces}
 article a {display:inline-block;margin-top:1rem;font-size:.9rem}
 @media(max-width:760px) {
   .layout {display:flex;flex-direction:column;padding:1.2rem;gap:1.5rem}
@@ -66,6 +72,14 @@ article a {display:inline-block;margin-top:1rem;font-size:.9rem}
 _PYGMENTS_STYLE = HtmlFormatter().get_style_defs(".highlight")
 
 
+def _prose(value: str) -> str:
+    """Escape prose while rendering single-backtick code spans."""
+    return "".join(
+        f"<code>{escape(part[1:-1])}</code>" if index % 2 else escape(part)
+        for index, part in enumerate(re.split(r"(`[^`\n]+`)", value))
+    )
+
+
 def _location(location: SourceLocation, resolve: Resolver) -> str:
     if location.context is not None:
         context = location.context
@@ -76,11 +90,11 @@ def _location(location: SourceLocation, resolve: Resolver) -> str:
             elif not context.identity_known:
                 label += " · source identity unknown"
             try:
-                lexer = get_lexer_for_filename(location.path)
+                lexer = get_lexer_for_filename(location.path, stripnl=False, ensurenl=False)
             except ClassNotFound:
                 code = f"<pre><code>{escape(context.excerpt or '')}</code></pre>"
             else:
-                code = f'<div class="highlight">{highlight(context.excerpt or "", lexer, HtmlFormatter(nowrap=True))}</div>'
+                code = f'<pre class="highlight">{highlight(context.excerpt or "", lexer, HtmlFormatter(nowrap=True))}</pre>'
         else:
             label = "Unavailable source context"
             if not context.identity_known:
@@ -111,7 +125,7 @@ def _finding(index: int, finding: Finding, resolve: Resolver, interactive: bool 
         f'<small><b class="{severity}">{severity.capitalize()}</b>Finding {index}</small>',
         f"<h2>{escape(finding.title)}</h2>",
         f"<small>{reviewers}</small>",
-        f"<p>{escape(finding.description)}</p>",
+        f"<p>{_prose(finding.description)}</p>",
     ]
     for label, value in (
         ("Evidence", finding.evidence),
@@ -120,7 +134,7 @@ def _finding(index: int, finding: Finding, resolve: Resolver, interactive: bool 
         ("Recommendation", finding.recommendation),
     ):
         if value is not None:
-            parts.append(f"<h3>{label}</h3><p>{escape(value)}</p>")
+            parts.append(f"<h3>{label}</h3><p>{_prose(value)}</p>")
     if finding.locations:
         parts.append("<h3>Locations</h3>")
         parts.extend(_location(location, resolve) for location in finding.locations)

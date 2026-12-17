@@ -3,6 +3,9 @@
 import re
 from html import escape
 
+from pygments.lexers import get_lexer_for_filename
+from pygments.util import ClassNotFound
+
 from .report_view import report_sections, report_title, session_details, validate_severity
 from .review_contract import Finding, ReviewResult, Severity, SourceLocation
 from .review_session import ReviewSession, SessionResult
@@ -19,11 +22,17 @@ def _prose(value: str) -> str:
     )
 
 
-def _code_block(value: str) -> str:
+def _code_block(value: str, path: str) -> str:
     """Fence arbitrary source text, including text containing backticks."""
     runs = re.findall(r"`+", value)
     fence = "`" * max(3, max(map(len, runs), default=0) + 1)
-    return f"{fence}\n{value}\n{fence}"
+    try:
+        lexer = get_lexer_for_filename(path)
+    except ClassNotFound:
+        language = ""
+    else:
+        language = lexer.aliases[0] if lexer.aliases else ""
+    return f"{fence}{language}\n{value}\n{fence}"
 
 
 def _location(location: SourceLocation, resolve: Resolver) -> str:
@@ -45,12 +54,12 @@ def _location(location: SourceLocation, resolve: Resolver) -> str:
             excerpt = None
         text = f"**{_prose(location_label(location))}** · {_prose(label)}"
         if excerpt is not None:
-            text += "\n\n" + _code_block(excerpt)
+            text += "\n\n" + _code_block(excerpt, location.path)
         return text
     result = resolve(location)
     text = f"**{_prose(location_label(location))}** · {_prose(result.label)}"
     if result.excerpt is not None:
-        text += "\n\n" + _code_block(result.excerpt)
+        text += "\n\n" + _code_block(result.excerpt, location.path)
     return text
 
 
