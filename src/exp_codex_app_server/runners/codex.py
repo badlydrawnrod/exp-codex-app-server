@@ -6,14 +6,15 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, aclosing, asynccontextmanager
 from dataclasses import dataclass
+from pathlib import Path
 
 from openai_codex import AsyncCodex, Sandbox, TextInput
-from openai_codex.generated.v2_all import MessagePhase
+from openai_codex.generated.v2_all import MessagePhase, SkillsExtraRootsSetResponse
 from openai_codex.models import Notification
 
 from .catalog import CODEX_REVIEWER_SKILLS
 from .skills import packaged_skill_directory, packaged_skill_inputs
-from ..review_contract import ReviewResult, review_schema
+from ..review_contract import ReviewResult
 from ..review_operation import (
     ActivityCallback,
     ReviewInterrupted,
@@ -23,6 +24,40 @@ from ..review_operation import (
 logger = logging.getLogger(__name__)
 CANCEL_TIMEOUT_SECONDS = 2
 TraceCallback = Callable[[dict[str, object]], Awaitable[None]]
+
+
+def codex_output_schema() -> dict[str, object]:
+    """Return a strict structured-output schema accepted by Codex."""
+    schema = ReviewResult.model_json_schema()
+
+    def normalize(node: object) -> None:
+        if isinstance(node, dict):
+            node.pop("default", None)
+            properties = node.get("properties")
+            if node.get("type") == "object" and isinstance(properties, dict):
+                node["additionalProperties"] = False
+                node["required"] = list(properties)
+            for value in node.values():
+                normalize(value)
+        elif isinstance(node, list):
+            for value in node:
+                normalize(value)
+
+    normalize(schema)
+    return schema
+
+
+CODEX_OUTPUT_SCHEMA = codex_output_schema()
+
+
+async def register_packaged_skill_root(codex: AsyncCodex, skills_dir: Path) -> None:
+    """Expose packaged skills for this App Server process without persisting them."""
+    # The SDK facade does not yet expose its lower-level typed request method.
+    await codex._client.request(
+        "skills/extraRoots/set",
+        {"extraRoots": [str(skills_dir.resolve())]},
+        response_model=SkillsExtraRootsSetResponse,
+    )
 
 
 async def _ignore(_value: object) -> None:
@@ -74,6 +109,7 @@ class CodexReviewer:
         with packaged_skill_directory() as skills_dir:
             skills = packaged_skill_inputs(skills_dir, skill_names)
             async with _codex_client() as codex:
+                await register_packaged_skill_root(codex, skills_dir)
                 await on_activity("Starting a read-only Codex review")
                 thread = await codex.thread_start(
                     model="gpt-6-luna",
@@ -86,7 +122,7 @@ class CodexReviewer:
                         TextInput(review_prompt(request, list(canonical_reviewers), skill_names)),
                         *skills,
                     ],
-                    output_schema=review_schema,
+                    output_schema=CODEX_OUTPUT_SCHEMA,
                 )
                 try:
                     await on_activity("Reviewers are inspecting the selected scope")
@@ -146,11 +182,16 @@ class CodexReviewer:
                     elif item.type == "commandExecution":
                         await on_activity("Repository inspection step finished")
                 case "turn/completed":
-                    status = event.payload.turn.status.value
+                    turn = event.payload.turn
+                    status = turn.status.value
                     if status == "interrupted":
                         raise ReviewInterrupted("Review was cancelled")
                     if status != "completed":
-                        raise RuntimeError(f"Codex review ended with status: {status}")
+                        detail = _turn_failure_detail(turn)
+                        message = f"Codex review ended with status: {status}"
+                        if detail:
+                            message += f": {detail}"
+                        raise RuntimeError(message)
                     completed = True
 
         if not completed:
@@ -160,6 +201,53 @@ class CodexReviewer:
         if final_response is None:
             raise RuntimeError("Codex completed without a structured review response")
         return final_response
+
+
+def _turn_failure_detail(turn: object) -> str:
+    """Extract public error details when App Server omits ``turn.error``."""
+    details: list[str] = []
+    item_summaries: list[str] = []
+    error = getattr(turn, "error", None)
+    if error is not None:
+        message = getattr(error, "message", "")
+        if isinstance(message, str) and message.strip():
+            details.append(message.strip())
+        additional = getattr(error, "additional_details", None)
+        if isinstance(additional, str) and additional.strip():
+            details.append(additional.strip())
+
+    for wrapped in getattr(turn, "items", ()):
+        item = getattr(wrapped, "root", wrapped)
+        status = getattr(getattr(item, "status", None), "value", None)
+        item_type = getattr(item, "type", None)
+        if item_type:
+            summary = str(item_type)
+            if status:
+                summary += f" {status}"
+            if item_type == "commandExecution":
+                exit_code = getattr(item, "exit_code", None)
+                if exit_code is not None:
+                    summary += f" (exit code {exit_code})"
+            item_summaries.append(summary)
+        if status not in {"failed", "declined"}:
+            continue
+        if item_type == "commandExecution":
+            exit_code = getattr(item, "exit_code", None)
+            suffix = f" (exit code {exit_code})" if exit_code is not None else ""
+            details.append(f"repository inspection command failed{suffix}")
+        elif item_type == "mcpToolCall":
+            error = getattr(item, "error", None)
+            message = getattr(error, "message", "") if error is not None else ""
+            details.append(message.strip() if isinstance(message, str) and message.strip() else "MCP tool call failed")
+        else:
+            details.append(f"Codex item {item_type or 'unknown'} {status}")
+
+    if not details:
+        if item_summaries:
+            details.append("turn items: " + ", ".join(item_summaries))
+        else:
+            details.append("App Server supplied no error details or turn items")
+    return "; ".join(dict.fromkeys(details))
 
 
 def review_prompt(

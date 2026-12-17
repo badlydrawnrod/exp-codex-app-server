@@ -31,9 +31,14 @@ ephemerally:
 
 ```bash
 uv run --locked review run /path/to/repository --reviewer grug --format markdown
+uvx --from . review run /path/to/repository --reviewer grug
 uvx --from exp-codex-app-server review run /path/to/repository --reviewer grug
 review render review.json --format html
 ```
+
+When running from this source checkout, `uvx --from .` tracks changes to
+production Python files and bundled skill resources when refreshing its local
+tool environment.
 
 `run` writes JSON by default. Select `markdown` or `html` to write that report
 instead. Progress and diagnostics go to stderr. Save JSON to render it later;
