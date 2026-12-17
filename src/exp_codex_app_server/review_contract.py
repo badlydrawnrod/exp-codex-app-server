@@ -6,7 +6,39 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class ReviewModel(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    # Saved schema-v1 artifacts may gain optional fields. Readers ignore them
+    # within this major version; request validation remains explicit.
+    model_config = ConfigDict(extra="ignore")
+
+
+class SourceContext(ReviewModel):
+    """Source text captured with a finding, independent of later filesystem state."""
+
+    status: Literal["captured", "unavailable"]
+    first_line: int | None = None
+    last_line: int | None = None
+    excerpt: str | None = None
+    source_kind: Literal["working_tree", "git_revision", "pull_request"] | None = None
+    reference: str | None = None
+    revision: str | None = None
+    provider: str | None = None
+    identity: str | None = None
+    digest: str | None = None
+    identity_known: bool
+    matches_reviewed_bytes: Literal["yes", "no", "unknown"] = "unknown"
+
+    @model_validator(mode="after")
+    def validate_excerpt(self) -> Self:
+        if self.status == "captured":
+            if self.excerpt is None or self.first_line is None or self.last_line is None:
+                raise ValueError("Captured source context requires excerpt bounds and text")
+            if self.first_line < 1 or self.last_line < self.first_line:
+                raise ValueError("Captured source excerpt bounds are invalid")
+        elif any(value is not None for value in (self.excerpt, self.first_line, self.last_line)):
+            raise ValueError("Unavailable source context cannot contain an excerpt")
+        if self.matches_reviewed_bytes != "unknown":
+            raise ValueError("Reviewed-byte identity must remain unknown without runner evidence")
+        return self
 
 
 class SourceLocation(ReviewModel):
@@ -14,6 +46,7 @@ class SourceLocation(ReviewModel):
     side: Literal["base", "head"]
     start_line: int | None
     end_line: int | None
+    context: SourceContext | None = None
 
 
 Severity = Literal["info", "low", "medium", "high"]
