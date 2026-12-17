@@ -32,10 +32,10 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--strategy", action="append", default=[], metavar="RUNNER:STRATEGY")
     run.add_argument("--option", action="append", default=[], metavar="[RUNNER:]NAME=VALUE")
     run.add_argument("--path", action="append", default=[])
-    run.add_argument("--changes", action="store_true")
-    run.add_argument("--branch", action="store_true")
-    run.add_argument("--base")
-    run.add_argument("--head")
+    run.add_argument("--changes", action="store_true", help="include current working-tree changes")
+    run.add_argument("--branch", action="store_true", help="review commits since the merge base with the default branch")
+    run.add_argument("--base", help="override the branch base, or select the base for an explicit comparison")
+    run.add_argument("--head", help="head ref for an explicit comparison with --base")
     run.add_argument("--pr", type=int)
     run.add_argument("--format", choices=("json", "markdown", "html"), default="json")
     run.add_argument("--severity", choices=("info", "low", "medium", "high"))
@@ -81,14 +81,16 @@ def _scope(args: argparse.Namespace) -> ScopeRequest:
         if args.branch or args.changes or args.base or args.head:
             raise ValueError("--pr cannot be combined with --branch, --changes, --base or --head")
         kind = "pull_request"
+    elif args.branch:
+        if args.head is not None:
+            raise ValueError("--head cannot be combined with --branch")
+        kind = "branch_changes" if args.changes else "branch"
     elif args.base is not None or args.head is not None:
         if args.branch or args.changes:
             raise ValueError("Explicit --base/--head cannot be combined with --branch or --changes")
         if not args.base or not args.head:
             raise ValueError("Explicit comparisons require both --base and --head")
         kind = "comparison"
-    elif args.branch:
-        kind = "branch_changes" if args.changes else "branch"
     elif args.changes:
         kind = "changes"
     elif paths:

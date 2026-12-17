@@ -3,8 +3,34 @@ import subprocess
 from types import SimpleNamespace
 from pathlib import Path
 
+import pytest
+
 from exp_codex_app_server import cli
 from exp_codex_app_server.review_contract import ReviewResult
+
+
+@pytest.mark.parametrize(("flags", "kind", "base"), [
+    (["--changes"], "changes", None),
+    (["--branch"], "branch", None),
+    (["--branch", "--base", "main"], "branch", "main"),
+    (["--branch", "--changes", "--base", "main"], "branch_changes", "main"),
+])
+def test_scope_selectors(flags, kind, base):
+    args = cli._parser().parse_args(["run", ".", "--reviewer", "grug", *flags])
+    scope = cli._scope(args)
+    assert scope.kind == kind
+    assert scope.base_ref == base
+
+
+@pytest.mark.parametrize("flags", [
+    ["--branch", "--head", "HEAD"],
+    ["--changes", "--base", "main"],
+    ["--branch", "--pr", "1"],
+])
+def test_conflicting_scope_selectors_are_rejected(flags):
+    args = cli._parser().parse_args(["run", ".", "--reviewer", "grug", *flags])
+    with pytest.raises(ValueError):
+        cli._scope(args)
 
 
 def _repository(path: Path) -> Path:
