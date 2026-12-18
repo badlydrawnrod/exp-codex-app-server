@@ -8,13 +8,27 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
+    "fastapi>=0.165.2",
     "openai-codex>=0.174.0",
     "pydantic>=2.14.4",
     "pygments>=2.21.0",
+    "uvicorn>=0.56.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
 ]
 
 [project.scripts]
-exp-codex-app-server = "exp_codex_app_server:main"
+review = "exp_codex_app_server.cli:main"
+
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "src/**/*.py" },
+    { file = "src/**/*.md" },
+]
 
 [build-system]
 requires = ["uv_build>=0.10.10,<0.11.0"]

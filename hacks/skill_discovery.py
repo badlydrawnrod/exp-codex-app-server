@@ -1,7 +1,10 @@
 from pathlib import Path
 
 from openai_codex import AsyncCodex, SkillInput
-from openai_codex.generated.v2_all import SkillsExtraRootsSetResponse, SkillsListResponse
+from openai_codex.generated.v2_all import (
+    SkillsExtraRootsSetResponse,
+    SkillsListResponse,
+)
 
 
 async def discover_bundled_skills(
@@ -30,14 +33,19 @@ async def discover_bundled_skills(
             (
                 skill
                 for skill in entry.skills
-                if skill.name == name and Path(skill.path.root).resolve() == expected_path
+                if skill.name == name
+                and Path(skill.path.root).resolve() == expected_path
             ),
             None,
         )
         if match is None or not match.enabled:
-            errors = "; ".join(f"{error.path}: {error.message}" for error in entry.errors)
+            errors = "; ".join(
+                f"{error.path}: {error.message}" for error in entry.errors
+            )
             detail = f" Discovery errors: {errors}" if errors else ""
             reason = "disabled" if match else "not discovered"
-            raise RuntimeError(f"Bundled skill {name} is {reason}: {expected_path}.{detail}")
+            raise RuntimeError(
+                f"Bundled skill {name} is {reason}: {expected_path}.{detail}"
+            )
         skills.append(SkillInput(name=name, path=match.path.root))
     return skills

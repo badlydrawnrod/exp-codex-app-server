@@ -21,7 +21,7 @@ class SourceLocation(ReviewModel):
 
 class Finding(ReviewModel):
     title: str
-    severity: Literal["low", "medium", "high"]
+    severity: Literal["info", "low", "medium", "high"]
     description: str
     recommendation: str
     reviewers: list[str]
@@ -40,7 +40,7 @@ class ReviewResult(ReviewModel):
 
 
 review_schema = ReviewResult.model_json_schema()
-SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2}
+SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2, "info": 3}
 
 
 def render_excerpt(repo_path: Path, location: SourceLocation) -> str:
@@ -164,6 +164,7 @@ def render_report(review: ReviewResult, repo_path: Path) -> str:
     .badge.high {{ color: #8c1d18; background: #fde3e1; }}
     .badge.medium {{ color: #754400; background: #ffedc2; }}
     .badge.low {{ color: #245c35; background: #dff3e4; }}
+    .badge.info {{ color: #174a78; background: #e1effa; }}
     .location {{ margin-top: 1.25rem; }}
     .location h4 {{ margin: 0; font: 600 .95rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }}
     .excerpt-note {{ margin: .2rem 0 .5rem; }}
@@ -211,6 +212,8 @@ async def run_review(repo_path: Path) -> ReviewResult:
     skill_specs = [
         ("grug-review", skills_dir / "grug-review/SKILL.md"),
         ("skeptic-review", skills_dir / "skeptic-review/SKILL.md"),
+        ("nasreddin-review", skills_dir / "nasreddin-review/SKILL.md"),
+        ("sisyphus-review", skills_dir / "sisyphus-review/SKILL.md"),
     ]
     skills = [SkillInput(name=name, path=str(path)) for name, path in skill_specs]
     skill_mentions = " ".join(f"${name}" for name, _ in skill_specs)

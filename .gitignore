@@ -21,8 +21,8 @@ wheels/
 .coverage
 htmlcov/
 
-# Generated review report (the default output of the HTML experiments)
-/review-report.html
+# Local output
+output/
 
 # OS metadata
 .DS_Store
