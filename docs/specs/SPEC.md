@@ -1,5 +1,11 @@
 # Behaviour index
 
+## Proposed features
+
+The [review discovery proposal](review-discovery.md) covers offline listings
+of registered reviewers and runners, including runner capabilities. The direction
+is approved and the detailed contract remains open for acceptance.
+
 ## Review CLI
 
 The accepted [review CLI contract](cli.md) defines `review run` and
