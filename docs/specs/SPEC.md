@@ -1,6 +1,30 @@
 # Behaviour index
 
-## Review output
+## Review CLI
+
+The accepted [review CLI contract](cli.md) defines `review run` and
+`review render`, including scope selection, preflight, execution strategies,
+exit codes and the versioned session artifact. The installed CLI targets a
+caller-selected local checkout. See the [repository commands](../../README.md#review-a-repository)
+for usage and the [shared review path](../architecture.md#shared-review-path)
+for component boundaries.
+
+`run` writes a complete JSON session by default or renders Markdown or HTML
+directly. `render` reads saved session JSON from a file or stdin without a
+runner or source checkout. Both report formats retain coverage and outcomes
+when filtering findings by severity. A reviewer with no applicable input is
+distinct from a successful review with zero findings.
+
+During `run`, the CLI captures bounded source context when available. The
+artifact records known source identity and whether the captured text is known
+to match what the runner examined. A working tree can change during review.
+
+## Experiments
+
+The following sections describe separate experimental interfaces in `hacks/`.
+Their formats and commands are independent of the production CLI contract.
+
+### Review output
 
 **Current experiments.** The [accepted direction](../architecture.md#composable-review-tools)
 calls for reusable review data. The scripts below do not yet share a versioned
@@ -8,9 +32,9 @@ interchange format.
 
 Both JSON commands send progress to stderr. The shared
 [ReviewResult](../../src/exp_codex_app_server/review_contract.py) contains a summary, per-reviewer
-summaries and findings. A location records a path, comparison side
-(`base` or `head`) and nullable line numbers. Neither side identifies a
-revision or tells a reader whether a working file has changed since review.
+summaries and findings. The experimental outputs use a path, comparison side
+(`base` or `head`) and nullable line numbers. Those coordinates alone do not
+identify a revision or establish whether a working file has changed.
 
 | Command | What a consumer receives on stdout |
 | --- | --- |
@@ -25,15 +49,6 @@ result. See the [controlled CLI tests](../../hacks/test_review_json.py).
 A successful review may have zero findings. In separate mode, a consumer
 can still use successful runs when another fails. Check both the exit code
 and the session status before treating coverage as complete.
-
-**Proposed CLI contract.** The [review CLI spec](cli.md) describes JSON as
-`run`'s default output, direct Markdown or HTML rendering from `run`, and
-offline rendering of saved JSON with `render`. It defines local repository
-targets and scopes for paths, working-tree changes, branch comparisons and
-pull requests. It also defines preflight scope support checks and distinguishes
-reviewers with no applicable inputs from successful reviews with zero findings.
-The current commands below remain separate experiments and do not yet share
-that artifact.
 
 ### Substituting a reviewer
 
@@ -51,12 +66,11 @@ must be able to distinguish an incomplete check from valid TOML.
 
 ### Observing and cancelling a review
 
-**Experiment.** Callers can pass an async `on_activity` callback to
-[`run_review`](../../src/exp_codex_app_server/review_operation.py). Messages
-are for display. The same successful review returns the same result with
-or without a listener. The reviewer awaits the callback, so a slow callback
-delays the review and an exception propagates. Await the operation to learn
-the outcome.
+The shared [`run_review`](../../src/exp_codex_app_server/review_operation.py)
+operation accepts an async `on_activity` callback and returns the runner's
+result. Activity messages are for display. The reviewer awaits the callback,
+so a slow callback delays the review and a callback exception can propagate.
+Await the operation to learn the outcome.
 
 Cancel the asyncio task and await it for cleanup. Cancellation before it
 starts skips the review. During work, cancellation takes effect at an
@@ -65,9 +79,9 @@ an active turn before closing the client. A failed interrupt cannot turn
 cancellation into success. The TOML check runs synchronously once parsing
 starts. See the [operation tests](../../hacks/test_review_operation.py).
 
-## Saved reports
+### Saved reports
 
-**Current experiment.** The [report command](../../README.md#render-a-saved-review-offline)
+**Experimental report command.** The [report command](../../README.md#render-a-saved-review-offline)
 reads one `ReviewResult` from a file or stdin by default. Use `--session`
 for the session from `review_threads_json.py`. It writes Markdown or standalone
 HTML to stdout in input order. Malformed data, the wrong input shape or
@@ -98,7 +112,7 @@ memory. The JSON producers do not collect them.
 | Missing file or replaced snapshot | Unavailable. Only a saved excerpt can supply code. |
 | No unique capture for the location | Unverified. No code. |
 
-## Interactive review
+### Interactive review
 
 See the [current user workflow](../../README.md#run-an-interactive-review-server)
 and [lifecycle tests](../../hacks/test_interactive_review_fastapi.py) for

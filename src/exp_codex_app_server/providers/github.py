@@ -45,7 +45,7 @@ class GitHubProvider:
         repository = _repository(target)
         try:
             result = subprocess.run(
-                ("gh", "api", f"repos/{repository}/{endpoint}"),
+                ("gh", "api", f"repos/{repository}" + (f"/{endpoint}" if endpoint else "")),
                 cwd=target,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,

@@ -19,12 +19,11 @@ request and failures in other runs.
 tell what was requested, what was examined, what was observed and what
 remains uncertain?
 
-The [two JSON commands](specs/SPEC.md#review-output) still have distinct
-outputs and do not produce the richer session. The immediate direction is an
-end-to-end path that records request and outcomes, then emits JSON or renders
-a report directly. Saved JSON can be consumed independently later. The CLI
-contract defines the artifact envelope and major-version compatibility
-policy; the shape of future cross-version migration remains open.
+The production [CLI](specs/cli.md) records requests and outcomes in a
+versioned session, then emits JSON or renders a report directly. Saved JSON
+can be consumed independently later. The two [experimental JSON commands](specs/SPEC.md#review-output)
+still have distinct outputs. The CLI contract defines the artifact envelope
+and major-version compatibility policy. Future cross-version migration remains open.
 
 ## Review vocabulary
 
@@ -54,7 +53,7 @@ reviewers. In the [thread experiment](../hacks/review_threads_json.py), they
 share one Codex thread in `together` mode; in `separate` mode each gets its own
 thread and can fail independently. Existing experiments predate this
 vocabulary: their `--reviewer`, `reviewers` and `reviewer_summaries` names
-refer to review definitions, while the proposed CLI uses `--reviewer` for
+refer to review definitions, while the installed CLI uses `--reviewer` for
 those definitions and `--runner` for the execution mechanism. A qualified
 selector such as `clang-tidy:bugprone` binds a runner to a reviewer. Treat the
 experimental names as legacy when interpreting current code and saved JSON.
@@ -212,7 +211,7 @@ coverage and is not a runner failure. This coverage is needed for joint runs,
 where some requested reviewers may apply while others do not. Execute the
 applicable reviewers together and keep the others visible in the session.
 
-The [offline reports](specs/SPEC.md#saved-reports) select findings within
+The [offline reports](specs/cli.md#filtering-and-outcomes) select findings within
 each run. They keep failures visible and label summaries of the full run.
 Distinguish an empty success, no filter matches and an incomplete review.
 Two runs may describe the same problem with different evidence or locations.
@@ -249,6 +248,6 @@ the working tree remaining unchanged.
 
 Even in an untouched checkout, the Git index and working file can differ.
 A pinned reference identifies the source only when the review used that
-snapshot. The current request supplies a directory and scope, and the
-result supplies coordinates. Neither binds a finding to a particular
-version. See [how saved reports handle this](specs/SPEC.md#saved-reports).
+snapshot. The production session records resolved sources and captured
+context when available. Coordinates alone cannot establish which bytes the
+runner read. See [source capture](specs/cli.md#capturing-and-rendering-excerpts).

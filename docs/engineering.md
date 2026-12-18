@@ -9,7 +9,7 @@ symmetry.
 
 **Try using the new component from the example alone.** Can you find it,
 connect a compatible input and verify the result? Make exceptions visible
-at the point of use. For example, check the [JSON shape](specs/SPEC.md#review-output)
+at the point of use. For example, check the [JSON contract](specs/cli.md#json)
 before connecting a runner to a consumer.
 
 - Use idiomatic Python, typed inputs and explicit ownership of state,

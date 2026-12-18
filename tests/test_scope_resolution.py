@@ -241,7 +241,7 @@ def test_github_adapter_resolves_metadata_from_origin_with_gh(repository, monkey
     )
     assert provider.repository_identity(repo) == "owner/repo"
     assert calls == [
-        ("gh", "api", "repos/owner/repo/"),
+        ("gh", "api", "repos/owner/repo"),
         ("gh", "api", "repos/owner/repo/pulls/42"),
     ]
 
@@ -260,6 +260,29 @@ def test_pull_request_records_provider_identity_and_selected_commits(repository)
     assert result.base.identity == result.head.identity == "owner/repo#42"
     assert result.base.revision == base
     assert result.head.revision == head
+
+
+def test_fetches_missing_default_branch_and_pull_request_commits(repository, tmp_path) -> None:
+    repo, base = repository
+    remote = tmp_path / "remote.git"
+    producer = tmp_path / "producer"
+    git(repo, "clone", "--bare", str(repo), str(remote))
+    git(repo, "remote", "add", "origin", str(remote))
+    git(repo, "clone", str(remote), str(producer))
+    pr_checkout = tmp_path / "pr-checkout"
+    git(repo, "clone", str(remote), str(pr_checkout))
+    (producer / "src" / "app.py").write_text("remote change\n")
+    head = commit(producer, "remote change")
+    git(producer, "push", "origin", "HEAD:refs/heads/remote-only", "HEAD:refs/pull/42/head")
+
+    provider = FakeGitHub("remote-only", PullRequest("owner/repo", 42, base, head))
+    branch = resolve_scope(repo, ScopeRequest(kind="branch"), provider=provider)
+    assert branch.base.revision == head
+
+    # This separate checkout has not fetched the new commit.
+    result = resolve_scope(pr_checkout, ScopeRequest(kind="pull_request", pull_request=42), provider=provider)
+    assert result.head.revision == head
+    assert "remote change" in result.diff
 
 
 @pytest.mark.parametrize(

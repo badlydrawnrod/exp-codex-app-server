@@ -10,7 +10,7 @@ Use a plan for dependent steps, an investigation that shapes later work or a
 handoff. For a small change, start with the objective and a check.
 
 Before substantial planning, apply the
-[Skeptic questions](../hacks/skills/skeptic-review/SKILL.md#before-substantial-planning).
+[Skeptic questions](../.agents/skills/skeptic-review/SKILL.md#before-substantial-planning).
 Resolve factual questions locally. If a decision materially changes the plan,
 settle it with the requester or agree the consequences of deferral before
 committing to affected steps. Continue independent work.

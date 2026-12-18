@@ -1,6 +1,7 @@
 # Working in this repository
 
-Most code lives in `hacks/`. The installed entry point in `src/` is a placeholder.
+Production code lives in `src/exp_codex_app_server/`. The installed `review`
+command runs reviews and renders saved sessions. Experiments live in `hacks/`.
 Start with the requested outcome and how you could check it. Before substantial or
 overlapping work, check `plans/active/` if present.
 

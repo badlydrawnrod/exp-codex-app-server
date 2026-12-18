@@ -1,8 +1,7 @@
 # Review CLI
 
 **Status: Accepted.** The CLI makes review output usable by people and other
-programs. This contract is accepted for implementation; implementation and
-verification status are tracked separately in the active plan.
+programs.
 
 ## Run once, use later
 
@@ -34,8 +33,7 @@ review run ./repository --reviewer grug --reviewer skeptic \
   --runner codex --strategy codex:independent --format markdown > review.md
 review run ./repository --reviewer grug --reviewer skeptic \
   --runner codex --strategy codex:independent --format html > review.html
-review run ./repository --reviewer pyproject > pyproject-review.json
-review run ./repository --reviewer grug --path src/ --path docs/architecture.md
+review run ./repository --reviewer grug --path src --path docs/architecture.md
 review run ./repository --reviewer grug --changes
 review run ./repository --reviewer grug --branch
 review run ./repository --reviewer grug --branch --base main
@@ -46,13 +44,20 @@ uvx --from exp-codex-app-server review run /work/other-repo --reviewer grug
 review run ./repository --reviewer grug --runner codex \
   --option codex:guidance="Focus on public API risks" \
   --format markdown --severity high > high-findings.md
+review render review.json --format markdown --severity high > review.md
+review render review.json --format html > review.html
+```
+
+The following illustrates a possible mixed-runner invocation. The bundled
+CLI currently provides Codex reviewers; `clang-tidy` requires a future
+runner integration.
+
+```sh
 review run ./repository --reviewer clang-tidy:bugprone --reviewer clang-tidy:performance \
-  --reviewer codex:grug --reviewer codex:architect \
+  --reviewer codex:grug --reviewer codex:skeptic \
   --strategy clang-tidy:independent --strategy codex:joint \
   --option clang-tidy:checks="bugprone-*" \
   --option codex:guidance="Focus on memory safety" > mixed-review.json
-review render review.json --format markdown --severity high > review.md
-review render review.json --format html > review.html
 ```
 
 The `uvx` example shows that the CLI can be launched ephemerally and directed
@@ -315,7 +320,7 @@ an incomplete or failed review. Rendering a valid partial or failed artifact
 succeeds as a rendering operation; consumers inspect the saved review status to
 assess coverage. Severity values are those recorded by the finding schema.
 
-Proposed exit behavior:
+Exit behavior
 
 | Command outcome | Exit | Output |
 | --- | ---: | --- |
@@ -334,12 +339,11 @@ Source capture must remain scoped to the review target and run, as in the
 
 ## Behavioural acceptance criteria
 
-These checks describe observable outcomes for the proposed contract above.
+These checks describe observable outcomes for the contract above.
 Use controlled runners and temporary Git repositories where possible. A check
 can cover several IDs, but verification should account for each ID and record
 any gaps. The IDs identify behaviours independently of test names or internal
-types. The unresolved decisions above still need to be settled before checks
-that depend on them can be completed.
+types.
 
 ### Target and scope
 

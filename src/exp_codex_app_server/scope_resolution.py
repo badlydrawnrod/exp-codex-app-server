@@ -181,7 +181,7 @@ def _resolve_or_fetch_branch(target: Path, reference: str) -> str:
     result = _git(target, "rev-parse", "--verify", "--end-of-options", f"{reference}^{{commit}}", check=False)
     if result.returncode:
         remote_ref = f"refs/heads/{reference.removeprefix('refs/heads/')}"
-        _git(target, "fetch", "--no-tags", _origin(target), remote_ref)
+        _git(target, "fetch", "--no-tags", "origin", remote_ref)
         result = _git(target, "rev-parse", "--verify", "--end-of-options", "FETCH_HEAD^{commit}")
     return _decode(result.stdout).strip()
 
@@ -191,8 +191,7 @@ def _ensure_commit(target: Path, oid: str, *, fetch_ref: str | None = None) -> s
         raise ScopeResolutionError(f"Invalid Git commit ID from provider: {oid!r}")
     result = _git(target, "cat-file", "-e", f"{oid}^{{commit}}", check=False)
     if result.returncode:
-        remote = _origin(target)
-        _git(target, "fetch", "--no-tags", remote, fetch_ref or oid)
+        _git(target, "fetch", "--no-tags", "origin", fetch_ref or oid)
         result = _git(target, "cat-file", "-e", f"{oid}^{{commit}}", check=False)
     if result.returncode:
         raise ScopeResolutionError(f"Required commit is unavailable locally: {oid}")
