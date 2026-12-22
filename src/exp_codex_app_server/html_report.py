@@ -71,7 +71,7 @@ article a {display:inline-block;margin-top:1rem;font-size:.9rem}
 
 _PYGMENTS_STYLE = HtmlFormatter().get_style_defs(".highlight")
 _DARK_PYGMENTS_STYLE = HtmlFormatter(style="monokai").get_style_defs(
-    "body.standalone-report .highlight"
+    'body.standalone-report[data-theme="dark"] .highlight'
 )
 
 _STANDALONE_THEME_STYLE = """
@@ -110,25 +110,37 @@ body.standalone-report pre.highlight {
 body.standalone-report p code {
   background:var(--code-background);color:var(--code-color)
 }
-@media screen and (prefers-color-scheme: dark) {
-  body.standalone-report {
-    color-scheme:dark;
-    --page-background:#111b1c;
-    --text-color:#e3eeec;
-    --surface-background:#192728;
-    --border-color:#3a504f;
-    --muted-color:#adc1bd;
-    --link-color:#7dd9cb;
-    --focus-color:#9cf3e5;
-    --code-background:#253837;
-    --code-color:#d3eee8;
-    --source-background:#172322;
-    --badge-background:#2b4140;
-  }
-  body.standalone-report .high {background:#512b28;color:#ffb4a9}
-  body.standalone-report .medium {background:#4a391b;color:#ffdc91}
-  body.standalone-report .low {background:#1f4035;color:#a8e5c5}
+body.standalone-report .theme-control {
+  border:1px solid var(--border-color);border-radius:8px;padding:.6rem .8rem;
+  margin:0 0 1.2rem
 }
+body.standalone-report .theme-control legend {
+  color:var(--muted-color);font-size:.79rem;font-weight:600
+}
+body.standalone-report .theme-control label {
+  display:inline-flex;align-items:center;gap:.35rem;margin-right:.7rem
+}
+body.standalone-report .theme-control input {accent-color:var(--link-color)}
+"""
+
+_DARK_STANDALONE_THEME_STYLE = """
+body.standalone-report[data-theme="dark"] {
+  color-scheme:dark;
+  --page-background:#111b1c;
+  --text-color:#e3eeec;
+  --surface-background:#192728;
+  --border-color:#3a504f;
+  --muted-color:#adc1bd;
+  --link-color:#7dd9cb;
+  --focus-color:#9cf3e5;
+  --code-background:#253837;
+  --code-color:#d3eee8;
+  --source-background:#172322;
+  --badge-background:#2b4140;
+}
+body.standalone-report[data-theme="dark"] .high {background:#512b28;color:#ffb4a9}
+body.standalone-report[data-theme="dark"] .medium {background:#4a391b;color:#ffdc91}
+body.standalone-report[data-theme="dark"] .low {background:#1f4035;color:#a8e5c5}
 """
 
 
@@ -138,6 +150,29 @@ def _prose(value: str) -> str:
         f"<code>{escape(part[1:-1])}</code>" if index % 2 else escape(part)
         for index, part in enumerate(re.split(r"(`[^`\n]+`)", value))
     )
+
+
+def _theme_control() -> str:
+    return '''<fieldset class="theme-control"><legend>Color theme</legend>
+<label><input type="radio" name="report-theme" value="system" checked>System</label>
+<label><input type="radio" name="report-theme" value="light">Light</label>
+<label><input type="radio" name="report-theme" value="dark">Dark</label>
+</fieldset>'''
+
+
+def _standalone_theme_css() -> str:
+    system_dark_style = _DARK_STANDALONE_THEME_STYLE.replace(
+        '[data-theme="dark"]', '[data-theme="system"]'
+    )
+    system_dark_pygments = _DARK_PYGMENTS_STYLE.replace(
+        '[data-theme="dark"]', '[data-theme="system"]'
+    )
+    return "\n".join((
+        _STANDALONE_THEME_STYLE,
+        "@media screen {\n" + _DARK_STANDALONE_THEME_STYLE + _DARK_PYGMENTS_STYLE + "\n}",
+        "@media screen and (prefers-color-scheme: dark) {\n"
+        + system_dark_style + system_dark_pygments + "\n}",
+    ))
 
 
 def _location(location: SourceLocation, resolve: Resolver) -> str:
@@ -332,16 +367,24 @@ def render_html(
     title, navigation, main = _render_html_parts(
         review, resolve, severity=severity, interactive=interactive, run_resolvers=run_resolvers
     )
-    css = (
-        _STYLE + "\n" + _PYGMENTS_STYLE + "\n" + _STANDALONE_THEME_STYLE
-        + "\n@media screen and (prefers-color-scheme: dark) {\n"
-        + _DARK_PYGMENTS_STYLE + "\n}"
+    navigation = navigation.replace(
+        '<nav id="findings-navigation" aria-label="Findings">',
+        '<nav id="findings-navigation" aria-label="Findings">' + _theme_control(),
+        1,
     )
+    css = _STYLE + "\n" + _PYGMENTS_STYLE + "\n" + _standalone_theme_css()
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title><style>{css}</style></head>
-<body id="overview" class="standalone-report"><div class="layout">{navigation}{main}</div></body></html>'''
+<body id="overview" class="standalone-report" data-theme="system"><div class="layout">{navigation}{main}</div>
+<script>
+document.querySelectorAll('input[name="report-theme"]').forEach((control) => {{
+  control.addEventListener("change", () => {{
+    if (control.checked) document.body.dataset.theme = control.value;
+  }});
+}});
+</script></body></html>'''
 
 
 def render_html_fragments(

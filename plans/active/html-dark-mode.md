@@ -73,25 +73,29 @@ Owning spec: [HTML dark mode](../../docs/specs/html-dark-mode.md).
   Pygments palette; the new renderer test checks scoped code and severity
   styles and confirms `render_html_fragments` receives no standalone theme
   rules. `uv run --locked pytest tests/test_review_reports.py` passed (9 tests).
-- [ ] Implement the accessible in-report selector and embedded behavior. Check
-  keyboard operation, active-state announcement, immediate override, return to
-  System and non-persistence across separately opened documents.
+- [x] Implement the accessible in-report selector and embedded behavior.
+  Evidence: the report includes a labelled native radio group for System,
+  Light and Dark, with System initially checked. Its inline change handler
+  updates the open document's `data-theme`; it does not access persistent
+  storage. Renderer tests check the choices, initial state, handler and scoped
+  manual/system CSS. Browser checks for keyboard operation, active-state
+  announcement, immediate override and return to System remain in stage 4.
 - [ ] Verify standalone reports in a browser and run
   `uv run --locked pytest tests/`. Record outcomes and gaps for HTML-001 through
   HTML-007, then close this plan using `plans/README.md`.
 
 ## Evidence
 
-Stage 1 inspection and stage 2 stylesheet work are complete. Evidence:
-`src/exp_codex_app_server/html_report.py` adds standalone-scoped system theme
-styles; `tests/test_review_reports.py` checks dark and fallback CSS and fragment
-isolation. `uv run --locked pytest tests/test_review_reports.py` passed (9
-tests). Browser appearance remains unverified. Record each later stage's files,
-command or browser scenario, result and any unverified acceptance IDs here as
-work proceeds.
+Stages 1 through 3 are implemented. `src/exp_codex_app_server/html_report.py`
+adds standalone-scoped system and manual theme styles, the accessible selector
+and the in-document change handler. `tests/test_review_reports.py` checks
+fallback and dark CSS, fragment isolation, selector choices, initial state and
+non-persistence. `uv run --locked pytest tests/test_review_reports.py` passed
+(10 tests). Browser appearance and interaction remain unverified. Record stage
+4's browser scenarios, suite result and any unverified acceptance IDs here.
 
 ## Next action
 
-Proceed to stage 3 by adding the in-report selector and embedded behavior. The
-spec remains Proposed. System mode uses the browser's base appearance when no
-supported color preference is reported.
+Proceed to stage 4 by checking the actual standalone report in a browser and
+running the production suite. The spec remains Proposed. System mode uses the
+browser's base appearance when no supported color preference is reported.
