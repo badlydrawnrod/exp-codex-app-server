@@ -66,9 +66,13 @@ Owning spec: [HTML dark mode](../../docs/specs/html-dark-mode.md).
   navigation, snippets, filtering and outcomes. `tests/test_review_cli.py`
   checks invalid HTML render input but has no successful CLI HTML path test.
   No tests were run in this inspection stage.
-- [ ] Implement theme styles and test the generated output for system light,
+- [x] Implement theme styles and test the generated output for system light,
   system dark and no-preference cases, including syntax-highlighted and plain
-  source, badges and print rules.
+  source, badges and print rules. Evidence: standalone output has a light base
+  `color-scheme` and screen-only dark preference rules, including a Monokai
+  Pygments palette; the new renderer test checks scoped code and severity
+  styles and confirms `render_html_fragments` receives no standalone theme
+  rules. `uv run --locked pytest tests/test_review_reports.py` passed (9 tests).
 - [ ] Implement the accessible in-report selector and embedded behavior. Check
   keyboard operation, active-state announcement, immediate override, return to
   System and non-persistence across separately opened documents.
@@ -78,13 +82,16 @@ Owning spec: [HTML dark mode](../../docs/specs/html-dark-mode.md).
 
 ## Evidence
 
-Stage 1 inspection is complete; no implementation tests have been run. Record
-each later stage's files, command or browser scenario, result and any
-unverified acceptance IDs here as work proceeds.
+Stage 1 inspection and stage 2 stylesheet work are complete. Evidence:
+`src/exp_codex_app_server/html_report.py` adds standalone-scoped system theme
+styles; `tests/test_review_reports.py` checks dark and fallback CSS and fragment
+isolation. `uv run --locked pytest tests/test_review_reports.py` passed (9
+tests). Browser appearance remains unverified. Record each later stage's files,
+command or browser scenario, result and any unverified acceptance IDs here as
+work proceeds.
 
 ## Next action
 
-Proceed to stage 2 by implementing theme styles at the standalone document
-boundary and preserving fragment styling. The spec remains Proposed; the plan
-describes the work to do when implementation is authorized. Use the browser's
-base appearance when System mode has no supported color preference.
+Proceed to stage 3 by adding the in-report selector and embedded behavior. The
+spec remains Proposed. System mode uses the browser's base appearance when no
+supported color preference is reported.

@@ -5,7 +5,7 @@ from html.parser import HTMLParser
 
 import pytest
 
-from exp_codex_app_server.html_report import render_html
+from exp_codex_app_server.html_report import render_html, render_html_fragments
 from exp_codex_app_server.markdown_report import render_markdown
 from exp_codex_app_server.review_artifact import dumps_session, loads_session
 from exp_codex_app_server.review_contract import (
@@ -175,6 +175,26 @@ def test_html_is_standalone_escaped_navigable_and_highlights_known_code(tmp_path
     assert "&lt;img src=x onerror=alert(1)&gt;" in html
     assert "http://" not in html and "https://" not in html
     assert 'data-show="$severity' in interactive_html
+
+
+def test_standalone_system_theme_css_is_scoped_from_shared_fragments(tmp_path: Path) -> None:
+    session = make_session(tmp_path)
+    html = render_html(session)
+    navigation, _document = render_html_fragments(session, interactive=True)
+
+    assert '<body id="overview" class="standalone-report">' in html
+    assert "body.standalone-report {" in html
+    assert "color-scheme: light" in html
+    assert "@media screen and (prefers-color-scheme: dark)" in html
+    assert "@media print" in html
+    assert "body.standalone-report pre," in html
+    assert "body.standalone-report p code" in html
+    assert "body.standalone-report .highlight" in html
+    assert "body.standalone-report .high" in html
+    assert "body.standalone-report .medium" in html
+    assert "body.standalone-report .low" in html
+    assert "@media screen and (prefers-color-scheme: dark)" not in navigation
+    assert "body.standalone-report" not in navigation
 
 
 def test_html_keeps_source_and_inline_code_readable_and_escaped(tmp_path: Path) -> None:

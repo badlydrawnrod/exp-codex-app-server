@@ -70,6 +70,66 @@ article a {display:inline-block;margin-top:1rem;font-size:.9rem}
 """
 
 _PYGMENTS_STYLE = HtmlFormatter().get_style_defs(".highlight")
+_DARK_PYGMENTS_STYLE = HtmlFormatter(style="monokai").get_style_defs(
+    "body.standalone-report .highlight"
+)
+
+_STANDALONE_THEME_STYLE = """
+body.standalone-report {
+  color-scheme: light;
+  --page-background:#f8f9f6;
+  --text-color:#1c3035;
+  --surface-background:white;
+  --border-color:#d5ded9;
+  --muted-color:#536867;
+  --link-color:#12675e;
+  --focus-color:#008b7a;
+  --code-background:#edf1ef;
+  --code-color:#21433f;
+  --source-background:#f3f5f4;
+  background:var(--page-background);
+  color:var(--text-color);
+}
+body.standalone-report a {color:var(--link-color)}
+body.standalone-report a:focus-visible {outline-color:var(--focus-color)}
+body.standalone-report article {
+  background:var(--surface-background);border-color:var(--border-color)
+}
+body.standalone-report article:target {outline-color:var(--link-color)}
+body.standalone-report h3,
+body.standalone-report nav strong,
+body.standalone-report small {color:var(--muted-color)}
+body.standalone-report nav span {color:var(--muted-color)}
+body.standalone-report nav a {border-color:var(--border-color)}
+body.standalone-report b {background:var(--badge-background,#e8eef0)}
+body.standalone-report .location {border-color:var(--border-color)}
+body.standalone-report pre,
+body.standalone-report pre.highlight {
+  background:var(--source-background);color:var(--text-color)
+}
+body.standalone-report p code {
+  background:var(--code-background);color:var(--code-color)
+}
+@media screen and (prefers-color-scheme: dark) {
+  body.standalone-report {
+    color-scheme:dark;
+    --page-background:#111b1c;
+    --text-color:#e3eeec;
+    --surface-background:#192728;
+    --border-color:#3a504f;
+    --muted-color:#adc1bd;
+    --link-color:#7dd9cb;
+    --focus-color:#9cf3e5;
+    --code-background:#253837;
+    --code-color:#d3eee8;
+    --source-background:#172322;
+    --badge-background:#2b4140;
+  }
+  body.standalone-report .high {background:#512b28;color:#ffb4a9}
+  body.standalone-report .medium {background:#4a391b;color:#ffdc91}
+  body.standalone-report .low {background:#1f4035;color:#a8e5c5}
+}
+"""
 
 
 def _prose(value: str) -> str:
@@ -272,12 +332,16 @@ def render_html(
     title, navigation, main = _render_html_parts(
         review, resolve, severity=severity, interactive=interactive, run_resolvers=run_resolvers
     )
-    css = _STYLE + "\n" + _PYGMENTS_STYLE
+    css = (
+        _STYLE + "\n" + _PYGMENTS_STYLE + "\n" + _STANDALONE_THEME_STYLE
+        + "\n@media screen and (prefers-color-scheme: dark) {\n"
+        + _DARK_PYGMENTS_STYLE + "\n}"
+    )
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title><style>{css}</style></head>
-<body id="overview"><div class="layout">{navigation}{main}</div></body></html>'''
+<body id="overview" class="standalone-report"><div class="layout">{navigation}{main}</div></body></html>'''
 
 
 def render_html_fragments(
