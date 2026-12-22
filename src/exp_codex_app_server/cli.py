@@ -26,7 +26,14 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="review", description="Run and render repository reviews")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    run = commands.add_parser("run", help="run reviewers against a repository")
+    run = commands.add_parser(
+        "run",
+        help="run reviewers against a repository",
+        epilog=(
+            "Find reviewer IDs with 'review reviewers'. List runners with "
+            "'review runners'; inspect one with 'review runners show ID'."
+        ),
+    )
     run.add_argument("target", help="repository to review; resolved from the current directory")
     run.add_argument("--reviewer", action="append", required=True, metavar="REVIEWER")
     run.add_argument("--runner")
@@ -50,7 +57,11 @@ def _parser() -> argparse.ArgumentParser:
     reviewers.add_argument("--runner", metavar="ID", help="show reviewers compatible with this runner")
     reviewers.add_argument("--format", choices=("text", "json"), default="text")
 
-    runners = commands.add_parser("runners", help="list registered runners")
+    runners = commands.add_parser(
+        "runners",
+        help="list registered runners",
+        epilog="Inspect a runner with: review runners show ID",
+    )
     runners.add_argument("--format", choices=("text", "json"), default="text")
     runner_commands = runners.add_subparsers(dest="runner_command")
     runner_show = runner_commands.add_parser("show", help="show a runner's capabilities")

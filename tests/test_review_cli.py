@@ -330,6 +330,24 @@ def test_unknown_runner_detail_has_no_stdout(capsys):
     assert "Unknown runner: missing" in captured.err
 
 
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    [
+        (["run", "--help"], "review reviewers"),
+        (["run", "--help"], "review runners show ID"),
+        (["runners", "--help"], "review runners show ID"),
+    ],
+)
+def test_discovery_commands_are_referenced_in_help(arguments, expected, capsys):
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(arguments)
+    captured = capsys.readouterr()
+
+    assert exc_info.value.code == 0
+    assert expected in captured.out
+    assert captured.err == ""
+
+
 def test_target_skill_with_registered_name_does_not_affect_discovery(tmp_path, monkeypatch, capsys):
     skill = tmp_path / "grug" / "SKILL.md"
     skill.parent.mkdir()
