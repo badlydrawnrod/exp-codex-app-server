@@ -1,8 +1,10 @@
 # Review discovery
 
-**Status: Proposed.** The developer approved broadening discovery to reviewers
-and runners, with offline listings. The detailed contract below remains open
-for acceptance. Execution configuration and profiles remain separate decisions.
+**Status: Accepted.** The developer approved offline discovery of registered
+reviewers and runners. Reviewer IDs are globally unique, the JSON shapes below
+include the listed capability fields, and descriptions belong to registered
+definitions. Runner configuration and profiles remain separate decisions and
+are outside this contract.
 
 ## Purpose
 
@@ -15,7 +17,15 @@ credentials or a running review service.
 A reviewer identifies a review methodology or deterministic check. A runner
 executes a compatible reviewer. A runner configuration controls execution
 settings such as model and reasoning effort where supported. Changing those
-settings does not change the reviewer identity.
+settings does not change the reviewer identity. Reviewer IDs are globally
+unique in the registry and are the IDs accepted by reviewer selectors.
+
+Descriptions and capabilities are part of the same registered definitions
+used by execution validation. Reviewer descriptions may be populated from
+packaged reviewer metadata; runner and option descriptions are declared with
+their registered definitions. Discovery must not maintain a separate catalog
+that can disagree with execution. Descriptions are concise, human-readable
+text and are emitted unchanged in JSON.
 
 For example, `grug` could be compatible with Codex, Claude and Pi. Different
 Codex model configurations would still use `grug`. A future `bugprone` check
@@ -41,6 +51,8 @@ contains `id`, `description`, `compatible_runners`, `required_runner`,
 `scope_kinds` and `input_kinds`. `required_runner` is null when no runner is
 required. Capability values use the same names as execution validation. Sort
 records by ID and list-valued capabilities alphabetically for stable output.
+The full set of these capability fields is required in the initial JSON
+interface.
 
 ```json
 {
@@ -115,12 +127,9 @@ no discovery output to stdout.
 | DISC-11 | Request runner listing or detail JSON | Emit the documented versioned shape with stable ordering. |
 | DISC-12 | Inspect `review runners --help` | Show how to inspect a runner. |
 
-## Open decisions
+## Deferred decisions
 
-- Confirm globally unique reviewer IDs, as assumed by current preflight. If
-  independent runner-specific definitions need the same short name, revisit
-  identity and selector resolution before allowing collisions.
-- Confirm whether the initial JSON interface needs all capability fields or
-  only IDs, descriptions and compatible runners.
-- Decide separately how to select and record runner configurations, including
-  repeated executions of one reviewer with different settings.
+- Runner configurations and profiles, including selection and recording of
+  repeated executions of one reviewer with different settings, are deferred
+  to a separate contract. This discovery interface reports runner capability
+  declarations only and never exposes configured values or credentials.

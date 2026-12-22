@@ -18,28 +18,24 @@ execution; it does not inspect a target or report live availability.
 
 Skeptic review found one concrete readiness gap: current `ReviewerDefinition`
 and `RunnerDefinition` have no description fields, and runner option
-definitions have no description field either. Therefore the requirement that
-descriptions come from registered definitions cannot be met by formatting
-alone. The bundled reviewer skill metadata currently has descriptions, but
-runner and option descriptions need an explicit registered source. Resolve
-where those descriptions live when accepting the detailed contract, and avoid
-maintaining a second discovery-only capability catalog.
+definitions have no description field either. The accepted contract now
+requires descriptions to belong to the registered definitions, allows
+reviewer text to come from packaged metadata, and requires runner and option
+descriptions alongside their registered definitions. Implementation must not
+add a second discovery-only capability catalog.
 
-Other contract decisions remain open in the spec: global reviewer ID
-uniqueness, the fields in initial reviewer JSON, and runner configuration
-selection/recording. Current preflight resolves reviewers from a global
-`Mapping[str, ReviewerDefinition]` and rejects repeated reviewer IDs in one
-request; this supports the stated current assumption but does not settle future
-catalog identity. Runner configuration is outside this discovery plan. Before
-implementation, accept the initial JSON fields and description ownership, and
-either accept global reviewer IDs or revise the selector model. Keep the plan
-blocked at that decision gate until these outcomes are recorded in the spec.
+The detailed discovery contract has been accepted. Reviewer IDs are globally
+unique and reviewer JSON includes every listed capability field. Runner
+configuration selection and recording remain explicitly deferred and outside
+this plan. Current preflight resolves reviewers from a global
+`Mapping[str, ReviewerDefinition]`, consistent with the accepted identity
+rule.
 
 ## Work
 
-1. Resolve the open contract decisions above and update the owning spec with
-   accepted descriptions, JSON fields and ID semantics. Keep runner profiles
-   and configuration selection separate.
+1. [x] Resolve the discovery contract decisions and update the owning spec
+   with accepted descriptions, JSON fields and ID semantics. Keep runner
+   profiles and configuration selection separate.
 2. Add descriptive metadata to the registered definitions (or establish an
    equivalent single source in the existing registry) and expose deterministic
    reviewer and runner discovery data from those catalogs. Validate reviewer
@@ -58,9 +54,8 @@ blocked at that decision gate until these outcomes are recorded in the spec.
 ## Acceptance coverage
 
 Owning spec: [review-discovery.md](../../docs/specs/review-discovery.md).
-The detailed contract is proposed, so criteria below are planned checks and
-remain unverified until the developer accepts the contract and evidence is
-collected.
+The detailed contract is accepted. Criteria below remain unverified until
+implementation evidence is collected.
 
 | Acceptance ID | Stage | Verification to collect |
 | --- | --- | --- |
@@ -79,9 +74,9 @@ collected.
 
 ## Stages
 
-- [ ] Accept the detailed discovery contract — settle the listed decisions and
-  update the spec. Expected result: each public field, identifier rule and
-  description source is accepted before implementation begins.
+- [x] Accept the detailed discovery contract — reviewer identity, full
+  reviewer JSON fields and description ownership are recorded in the spec;
+  runner configuration remains deferred.
 - [ ] Expose registered metadata — use one registry source for capability and
   description data; verify bidirectional compatibility and stable discovery
   records with unit tests.
@@ -93,7 +88,7 @@ collected.
 
 ## Evidence
 
-No implementation or acceptance checks have run. Planning inspection only:
+Contract stage evidence (implementation and acceptance checks have not run):
 
 - `src/exp_codex_app_server/cli.py` currently registers only `run` and
   `render`; `_catalogs()` is the shared source for execution definitions.
@@ -105,13 +100,14 @@ No implementation or acceptance checks have run. Planning inspection only:
   stores a name and validator, not a description.
 - Existing production tests in `tests/` cover preflight capability and
   option validation; discovery-specific evidence remains to be added.
+- `docs/specs/review-discovery.md` now records accepted reviewer ID uniqueness,
+  complete reviewer capability JSON, registered description ownership and
+  deferred runner configuration/profile discovery.
 
 ## Next action
 
-Resolve the contract gate with the developer, then update the spec before
-changing production code. Recommended starting choices: keep the specified
-full capability JSON fields; require globally unique reviewer IDs while the
-registry remains global; and add descriptions to registered reviewer, runner
-and option definitions (populate reviewer descriptions from packaged skill
-metadata where practical). Runner configuration selection and recording stay
+Proceed to expose discovery metadata from the shared registered definitions,
+then implement the CLI commands and acceptance checks. Add descriptions to
+reviewer, runner and option definitions as needed, using packaged reviewer
+metadata where practical. Runner configuration selection and recording stay
 out of scope.

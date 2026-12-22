@@ -1,10 +1,10 @@
 # Behaviour index
 
-## Proposed features
+## Review discovery
 
-The [review discovery proposal](review-discovery.md) covers offline listings
-of registered reviewers and runners, including runner capabilities. The direction
-is approved and the detailed contract remains open for acceptance.
+The [review discovery contract](review-discovery.md) defines accepted offline
+listings of registered reviewers and runners, including runner capabilities.
+Runner configuration and profile discovery remain deferred.
 
 ## Review CLI
 
