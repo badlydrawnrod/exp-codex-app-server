@@ -105,6 +105,9 @@ source files separately. Each capture records a whole-file digest and,
 optionally, the reviewed lines. Captures belong to one review and stay in
 memory. The JSON producers do not collect them.
 
+For the proposed standalone HTML color preference behaviour, see the focused
+[HTML dark mode spec](html-dark-mode.md).
+
 | Source at render time | What both reports show |
 | --- | --- |
 | Matches the captured digest | Reviewed lines if the range and encoding allow it. |
