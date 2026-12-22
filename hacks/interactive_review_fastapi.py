@@ -27,12 +27,10 @@ from exp_codex_app_server.review_source import Resolver
 HACKS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = HACKS_DIR.parent
 
-# Add the experiment directory so the server can import the Codex adapter and renderer.
+# Add the experiment directory so the server can import its report shell.
 sys.path.insert(0, str(HACKS_DIR))
-from use_skills_html_highlighted import (  # noqa: E402
-    render_report,
-)
-from codex_reviewer import CodexReviewer  # noqa: E402
+from interactive_report import render_report  # noqa: E402
+from exp_codex_app_server.runners.codex import CodexReviewer
 from review_artifact import ReviewArtifact  # noqa: E402
 from review_artifact import resolve_source as resolve_artifact_source  # noqa: E402
 

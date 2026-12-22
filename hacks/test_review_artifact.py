@@ -1,6 +1,5 @@
 """Controlled integration checks for the combined review artifact wrapper."""
 
-import asyncio
 import os
 import subprocess
 import sys
@@ -9,9 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from exp_codex_app_server.review_operation import ReviewRequest
 from exp_codex_app_server.review_session import SessionResult
-import review_threads_json
 from intent_artifact import IntentRequest
 from review_artifact import (
     ReviewArtifact,
@@ -20,33 +17,16 @@ from review_artifact import (
     resolve_source,
     save_artifact,
 )
-from test_review_threads_json import ControlledReviewer
+from test_experiment_fixtures import ControlledReviewer, controlled_session, numbered_source
 
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = "/absent/original/checkout"
 
 
-def numbered_source() -> str:
-    return "".join(f"source line {line}\n" for line in range(1, 21))
-
-
 class ReviewArtifactTests(unittest.TestCase):
     def run_session(self, reviewer, mode="together"):
-        async def invoke(_codex_reviewer, *, repo_path, lenses, scope, guidance, on_activity):
-            request = ReviewRequest(
-                repo_path=repo_path,
-                lenses=tuple(lenses),
-                scope=scope,
-                guidance=guidance,
-            )
-            return await reviewer(request, on_activity)
-
-        with patch.object(review_threads_json, "run_review", side_effect=invoke):
-            return asyncio.run(review_threads_json.perform_session(
-                ROOT, ["grug-review", "skeptic-review"], "current_changes",
-                "Focus on regressions", mode,
-            ))
+        return controlled_session(reviewer, mode)
 
     def make_artifact(self, session):
         return ReviewArtifact.from_session(

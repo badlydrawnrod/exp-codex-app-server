@@ -2,6 +2,8 @@
 
 import stat
 import tomllib
+from dataclasses import dataclass
+from pathlib import Path
 
 from exp_codex_app_server.review_contract import (
     Finding,
@@ -9,14 +11,26 @@ from exp_codex_app_server.review_contract import (
     ReviewerSummary,
     SourceLocation,
 )
-from exp_codex_app_server.review_operation import ActivityCallback, ReviewRequest
+from collections.abc import Awaitable, Callable
+
+type ActivityCallback = Callable[[str], Awaitable[None]]
+
+
+@dataclass(frozen=True)
+class PyprojectReviewRequest:
+    """Small request shape owned by this standalone reviewer experiment."""
+
+    repo_path: Path
+    lenses: tuple[str, ...]
+    scope: str = "repository"
+    guidance: str = ""
 
 LENSES = {"toml-syntax": "TOML syntax"}
 DEFAULT_LENSES = list(LENSES)
 
 
 async def review_pyproject(
-    request: ReviewRequest, on_activity: ActivityCallback
+    request: PyprojectReviewRequest, on_activity: ActivityCallback
 ) -> ReviewResult:
     """Report the first parser error. An unreadable file fails the review."""
     if request.lenses != ("toml-syntax",):
