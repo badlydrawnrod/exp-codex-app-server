@@ -1,26 +1,24 @@
 # exp-codex-app-server
 
-The installed `review` command runs read-only reviews. The `hacks/` directory
-contains separate Python SDK and web experiments exploring
-[composable tools](docs/architecture.md#composable-review-tools) and the
-[Repo OS philosophy](docs/philosophy.md); those interfaces may change.
+The installed `review` command runs read-only reviews and renders saved
+sessions. Production code lives in `src/exp_codex_app_server/`. Experiments
+without a production equivalent remain in `hacks/`; they are in progress and
+their interfaces may change.
 
 ## Repository commands
 
 Use Python 3.14 or newer and uv. From the repository root, install the locked
 dependencies and run the production test suite. Production tests live in
-`tests/`, use pytest and import only `exp_codex_app_server` APIs. They do not
-depend on the experimental `hacks/` directory.
+`tests/`, use pytest and import production package APIs only.
 
 ```bash
 uv sync --locked
 uv run --locked pytest tests/
 ```
 
-The production test suite needs no Codex credentials. Experimental scripts and
-tests under `hacks/` are separate from this canonical suite.
-Codex reviews require a working local Codex setup. For contributor guidance,
-start with [AGENTS.md](AGENTS.md).
+The production test suite needs no Codex credentials. Tests for retained
+experiments under `hacks/` are separate from this canonical suite. For
+contributor guidance, start with [AGENTS.md](AGENTS.md).
 
 ## Review a repository
 
@@ -48,158 +46,54 @@ output and exits 1. Invalid requests and artifacts emit a stderr diagnostic
 without a report. See the [accepted CLI contract](docs/specs/cli.md) for
 scope, strategy, option and exit behavior.
 
-### Try the experimental scripts
+## Experiments in progress
 
-The CLI and web app call Grug, Skeptic and the other perspectives
-“reviewers”. In the [architecture vocabulary](docs/architecture.md#review-vocabulary),
-these are **review lenses**. One reviewer can apply several lenses.
+These experiments answer questions that the production CLI does not cover.
+They are not supported production interfaces.
 
-### Try a review without Codex
+### Deterministic TOML reviewer
 
-After setup, check this project's `pyproject.toml` and display the result
-as Markdown. Run both commands from the repository root. Choose a fresh
-filename if you already have a `review.json`.
-
-```bash
-uv run --locked --offline python hacks/review_json.py --engine pyproject . > review.json
-uv run --locked --offline python hacks/render_review.py --format markdown review.json
-```
-
-Expect **Valid TOML** and **No findings**. To try a different project,
-replace `.` with its directory. A syntax error produces a finding. A missing
-file stops the review, so check that the first command succeeded before
-rendering. This check covers TOML syntax only.
-
-### Review a repository with bundled skills
-
-With Codex configured, run this from the project root. Replace
-`/path/to/repository-to-review` with the directory you want Codex to inspect.
-Choose a fresh output filename if you want to keep an existing `review.json`.
+[`hacks/pyproject_reviewer.py`](hacks/pyproject_reviewer.py) checks TOML
+syntax in a target's `pyproject.toml` without Codex. It produces a finding for
+invalid syntax and a valid empty result for valid TOML. Run it directly from
+the repository root:
 
 ```bash
-uv run --locked python hacks/review_json.py /path/to/repository-to-review > review.json
+uv run --locked python hacks/pyproject_reviewer.py --help
 ```
 
-Progress and errors appear in the terminal. On success, open `review.json`
-and look for `summary`, `reviewer_summaries` and `findings`. An empty
-`findings` list is a valid result.
+### Direct SDK examples
 
-If you edit files while a review runs, findings may refer to an earlier
-version. The tool does not lock the working tree or detect concurrent edits.
+[`hacks/explain_repo.py`](hacks/explain_repo.py),
+[`hacks/explain_repo_async.py`](hacks/explain_repo_async.py), and
+[`hacks/explain_repo_streaming_async.py`](hacks/explain_repo_streaming_async.py)
+explore synchronous, asynchronous, and streaming SDK calls. Their `--help`
+output describes each invocation. [`hacks/list_models.py`](hacks/list_models.py)
+explores model listing, and
+[`hacks/use_skills_pydantic_debug.py`](hacks/use_skills_pydantic_debug.py)
+is a debugging sample.
 
-### Render a saved review offline
+### Finding selection and proposals
 
-Use the single result from `review_json.py`. For a session,
-[add `--session`](#filter-a-saved-session-by-severity). Once dependencies
-are installed, neither command needs Codex, the reviewed repository or a
-running server.
-Choose fresh output filenames to avoid overwriting existing reports.
+[`hacks/select_findings.py`](hacks/select_findings.py) writes a reusable
+selection artifact, and [`hacks/propose_fixes.py`](hacks/propose_fixes.py)
+turns selected findings and explicit source files into inspectable proposal
+text. This pipeline does not apply patches. See
+[`docs/architecture.md`](docs/architecture.md#shared-review-path) for its
+boundary and supporting tests.
 
-```bash
-uv run --locked --offline python hacks/render_review.py --format markdown < review.json > review.md
-uv run --locked --offline python hacks/render_review.py --format html review.json > review.html
-```
+### Interactive FastAPI and Datastar app
 
-Open `review.html` locally and select a finding to jump to it. Both reports
-preserve attribution and any recorded evidence. **Unverified** means the
-saved location lacks the identity needed to check the source. See
-[saved reports](docs/specs/SPEC.md#saved-reports) for the source experiment
-and input limits.
-
-### Inspect the Python and JSON representations
-
-To see both representations in the terminal, run the Pydantic example.
-This starts a new review.
-
-```bash
-uv run --locked python hacks/use_skills_pydantic.py /path/to/repository-to-review
-```
-
-### Compare shared and independent reviewer threads
-
-Run two reviewers independently and save the session, including any failures.
-
-```bash
-uv run --locked python hacks/review_threads_json.py \
-  /path/to/repository-to-review --mode separate \
-  --reviewer grug-review --reviewer skeptic-review > session.json
-```
-
-Use `--mode together` (the default) for one shared thread. Separate mode runs
-one thread per reviewer concurrently with the same scope and guidance. The JSON
-contains each run's status and result. Failures are included
-in the output and produce a nonzero exit status, including for partial success.
-Progress goes to stderr.
-
-### Filter a saved session by severity
-
-Use the `session.json` from the [thread comparison](#compare-shared-and-independent-reviewer-threads).
-Even if one run failed, you can still inspect the others offline.
-
-```bash
-uv run --locked --offline python hacks/render_review.py --session --format markdown session.json
-uv run --locked --offline python hacks/render_review.py --session --format html --severity medium session.json > medium.html
-```
-
-Check the session status first. In `medium.html`, each successful run shows
-how many findings matched. Its summaries still describe the full run.
-A failed run shows its error. Use `--severity` with either input shape to
-select exactly `info`, `low`, `medium` or `high`. Omit it to see all findings.
-
-### Reviewer and option reference
-
-For `review_json.py`, `--engine` selects the reviewer. The default is
-`codex`. The [offline reviewer](docs/specs/SPEC.md#substituting-a-reviewer)
-uses `--engine pyproject` with its single `toml-syntax` lens. Add `--help`
-after the engine name to list the available lenses and defaults.
-
-With Codex, both [JSON runners](docs/specs/SPEC.md#review-output) use the
-target repository as the working directory and load bundled skills. Use
-`--guidance "..."` to supply context or priorities.
-
-| Option | Effect |
-| --- | --- |
-| `--reviewer NAME` | Select a lens. Repeat once per lens. |
-| `--scope repository` | Review the whole repository (default). |
-| `--scope current_changes` | Review staged, unstaged and relevant untracked changes. |
-
-The default Codex lenses are `grug-review`, `skeptic-review`,
-`aiken-drum-review`, `nasreddin-review` and `sisyphus-review`.
-Use `productionization-review` to identify shared capabilities that could
-benefit from a common interface. Use `emerging-patterns-review` to explore
-recurring concepts and workflows. Findings marked `info` can describe
-observations that need no corrective action.
-
-## Run an interactive review server
-
-With Codex configured, start the local FastAPI server.
+The live app has no production equivalent. With Codex configured, start it
+from the repository root:
 
 ```bash
 uv run --locked python hacks/interactive_review_fastapi.py
 ```
 
-1. Open <http://127.0.0.1:8000/>. The report starts empty.
-2. Enter an absolute path or one beginning with `~`. Select reviewers and
-   choose the whole repository or current changes. Add guidance if useful.
-3. Choose **Start review**. Watch elapsed time and the live activity trace.
-   Long output is capped. Use **Cancel review** to stop the review.
-4. After validation, inspect summaries, severity counts, attribution and
-   highlighted excerpts. Aiken Drum findings include evidence, impact and
-   confidence. Failures and cancellations clear the findings.
-
-The server accepts one review at a time. Refreshing or disconnecting
-interrupts it. Reconnecting opens an empty page. There is no saved history.
-Use `--repo PATH` to set the initial directory and `--theme system|light|dark`
-to choose a theme. The default binding is loopback.
-
-### What this experiment demonstrates
-
-FastAPI streams server-rendered updates over SSE. Datastar handles controls
-and display state without custom browser JavaScript. The local copy of
-Datastar v1.0.4 and its MIT licence are in [hacks/static/](hacks/static/).
-See [architecture](docs/architecture.md#shared-review-path) for the rendering
-and cleanup boundaries.
-
-The [lifecycle tests](hacks/test_interactive_review_fastapi.py) simulate
-events with a stub. They leave browser reconnection, live authentication,
-multiple workers and remote use unverified.
+Open <http://127.0.0.1:8000/>. Choose a repository and reviewers, then start
+or cancel a review. The app streams server-rendered updates over SSE. Its
+vendored Datastar v1.0.4 asset and licence are in [`hacks/static/`](hacks/static/).
+Lifecycle tests use a stub operation; live Codex and browser reconnection
+remain unverified. See the
+[historical experiment record](FASTAPI_DATASTAR_EXPERIMENT_PLAN.md).

@@ -14,14 +14,12 @@ instructions directly.
 
 ## Runtime reviewers
 
-The experiment scripts load [review lenses](architecture.md#review-vocabulary)
-from [`hacks/skills/`](../hacks/skills/). Production Codex reviews use the
-reviewer registry in `exp_codex_app_server.runners.codex` and the packaged
+Production Codex reviews use the [review lenses](architecture.md#review-vocabulary)
+from the reviewer registry in `exp_codex_app_server.runners.codex` and the packaged
 `reviewer_skills/` resources beside that module. The runner resolves those
 resources through the installed package and registers their parent directory
 as an ephemeral Codex App Server extra skill root. A target repo's
-`.agents/skills/`
-cannot add or replace a bundled reviewer. Workflows under `.agents/skills/`
+`.agents/skills/` cannot add or replace a bundled reviewer. Workflows there
 are for contributors; adding one there does not add a reviewer to the CLI or
-web app. See the [review commands](../README.md#review-a-repository-with-bundled-skills)
-for the current experimental runtime invocation.
+web app. See the [review commands](../README.md#review-a-repository) for the
+installed runtime invocation.

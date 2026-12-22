@@ -1,7 +1,8 @@
 # Working in this repository
 
 Production code lives in `src/exp_codex_app_server/`. The installed `review`
-command runs reviews and renders saved sessions. Experiments live in `hacks/`.
+command runs reviews and renders saved sessions. In-progress experiments live
+in `hacks/`; consult the README for the retained experiments.
 Start with the requested outcome and how you could check it. Before substantial or
 overlapping work, check `plans/active/` if present.
 
@@ -18,8 +19,8 @@ overlapping work, check `plans/active/` if present.
 
 For layout, dependency or shared behaviour changes, check the
 [architecture](docs/architecture.md) first. Keep validated results separate
-from live events. The two [JSON runners](docs/specs/SPEC.md#review-output)
-return different shapes.
+from live events. The installed CLI's JSON session contract is documented in
+[docs/specs/cli.md](docs/specs/cli.md).
 
 ## Check a change
 

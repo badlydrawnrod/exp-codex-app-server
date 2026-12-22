@@ -15,15 +15,15 @@ to find, use and combine the next one of its kind.** Consistent names, locations
 and interfaces give the repository a grammar that people and language models
 can learn once.
 
-Find `hacks/skills/grug-review/SKILL.md` and you can predict where Skeptic
-lives. The [discovery code](../hacks/skill_discovery.py) uses that same
-convention to check that Codex found the intended copy. One rule helps a
-person navigate, an agent add a skill and a program detect a mistake.
+Find the packaged `reviewer_skills/grug-review/SKILL.md` resource and you can
+predict where Skeptic lives. The production skill resolver uses that same
+convention to locate the intended resource. One rule helps a person navigate,
+an agent add a skill and a program detect a mistake.
 
-Familiar shapes carry a promise. Both [JSON commands](specs/SPEC.md#review-output)
-write valid JSON on success, yet one returns a review and the other a session
-that can include failures. Make differences like this visible where people
-connect components. Otherwise regularity can mislead the caller.
+Familiar shapes carry a promise. The installed CLI writes a versioned session
+artifact, including when it contains one review run. Make that contract
+visible where people connect components. Otherwise regularity can mislead the
+caller.
 
 ## Preserve the reason behind a rule
 

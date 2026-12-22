@@ -70,24 +70,28 @@ not add or alter acceptance IDs in the CLI contract.
   The [inventory's stage 2 comparison](experiment-inventory.md#stage-2-capability-comparison)
   found no open scope decision; it records test/helper extractions needed in
   the deletion stage.
-- [ ] Update documentation and repository guidance to remove retired
-  experiment usage and preserve production contracts.
+- [x] Update documentation and repository guidance to remove retired
+  experiment usage and preserve production contracts. The README now presents
+  the installed CLI as the supported workflow and lists only retained
+  experiments as in progress. The behaviour index, architecture, contributor
+  guidance, Repo OS philosophy, plan guide and FastAPI history no longer
+  describe retired commands as current interfaces.
 - [ ] Delete obsolete experiments and dependent material; repair links and
   verify production independence.
 - [ ] Close the plan using `plans/README.md`.
 
 ## Evidence
 
-Stages 1 and 2 complete against the current checkout on 2026-12-22. The user
+Stages 1–3 complete against the current checkout on 2026-12-22. The user
 clarified that any experiment without a production equivalent must be retained
 as in-progress work; the [experiment inventory](experiment-inventory.md)
 reflects that rule. It records all 46 files, repository references, production
-counterparts, dispositions and helper dependencies. Tests were inspected but
-not run; these stages changed only plan documentation.
+counterparts, dispositions and helper dependencies. Stage 3 changed
+documentation only. Tests were inspected but not run.
 
 ## Next action
 
-Update documentation to remove retired experiment interfaces while preserving
-the retained SDK examples, TOML reviewer, web app and selection/proposal
-pipeline. Before deleting mixed test modules, extract the TOML reviewer tests
-and helper fixtures required by retained experiments.
+Proceed with the stage 4 extractions and deletions. First extract the TOML
+reviewer tests and helper fixtures required by retained experiments from the
+mixed modules; then remove the obsolete interfaces and their dependent tests,
+assets and skill copies.

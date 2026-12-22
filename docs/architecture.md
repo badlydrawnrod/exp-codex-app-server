@@ -21,9 +21,9 @@ remains uncertain?
 
 The production [CLI](specs/cli.md) records requests and outcomes in a
 versioned session, then emits JSON or renders a report directly. Saved JSON
-can be consumed independently later. The two [experimental JSON commands](specs/SPEC.md#review-output)
-still have distinct outputs. The CLI contract defines the artifact envelope
-and major-version compatibility policy. Future cross-version migration remains open.
+can be consumed independently later. The CLI contract defines the artifact
+envelope and major-version compatibility policy. Future cross-version
+migration remains open.
 
 ## Review vocabulary
 
@@ -48,15 +48,9 @@ The names are provisional. Only some have corresponding Python types today.
 | Renderer | Presents a result as a report or view. |
 | Transformer | Derives data from review results. A filter can select findings while retaining the original run and its outcome. |
 
-**Reviewers can share a run.** The proposed vocabulary calls Grug and Skeptic
-reviewers. In the [thread experiment](../hacks/review_threads_json.py), they
-share one Codex thread in `together` mode; in `separate` mode each gets its own
-thread and can fail independently. Existing experiments predate this
-vocabulary: their `--reviewer`, `reviewers` and `reviewer_summaries` names
-refer to review definitions, while the installed CLI uses `--reviewer` for
-those definitions and `--runner` for the execution mechanism. A qualified
-selector such as `clang-tidy:bugprone` binds a runner to a reviewer. Treat the
-experimental names as legacy when interpreting current code and saved JSON.
+**Reviewers can share a run.** The installed CLI uses `--reviewer` for review
+definitions and `--runner` for the execution mechanism. A qualified selector
+such as `clang-tidy:bugprone` binds a runner to a reviewer.
 
 ## Agreed boundaries
 
@@ -154,13 +148,13 @@ command contract.
 | Session outcomes | [review_session.py](../src/exp_codex_app_server/review_session.py) defines the versioned `ReviewSession`, per-reviewer applicability and coverage, and validated run outcomes. `SessionResult` remains the smaller renderer input used by the existing report path. |
 | Saved session evidence | [review_artifact.py](../src/exp_codex_app_server/review_artifact.py) captures bounded source excerpts into finding locations during the run and validates versioned JSON without later filesystem access. Committed sides use their resolved revision in a temporary worktree; working-tree sides use only the selected checkout. |
 | Run one review | [review_operation.py](../src/exp_codex_app_server/review_operation.py) prepares a runner-specific `RunnerReviewRequest` and calls the supplied runner. It carries the resolved scope, routed options and execution-context ID. The core imports neither Codex nor web code. |
-| Deterministic review | [pyproject_reviewer.py](../hacks/pyproject_reviewer.py) currently combines the TOML check with its execution. See [how to run it](../README.md#try-a-review-without-codex). |
-| Bundled review definitions and Codex execution | The production [Codex runner](../src/exp_codex_app_server/runners/codex.py) owns the reviewer registry, prompt, read-only Codex turn, diagnostics and response validation. Its [skill resolver](../src/exp_codex_app_server/runners/skills.py) loads package resources from `runners/reviewer_skills/`. The scripts in `hacks/` remain experiments. See [skill locations](skills.md#runtime-reviewers). |
+| Deterministic review | [pyproject_reviewer.py](../hacks/pyproject_reviewer.py) currently combines the TOML check with its execution. See [how to run it](../README.md#deterministic-toml-reviewer). |
+| Bundled review definitions and Codex execution | The production [Codex runner](../src/exp_codex_app_server/runners/codex.py) owns the reviewer registry, prompt, read-only Codex turn, diagnostics and response validation. Its [skill resolver](../src/exp_codex_app_server/runners/skills.py) loads package resources from `runners/reviewer_skills/`. See [skill locations](skills.md#runtime-reviewers). |
 | Saved intent and sources | [review_artifact.py](../src/exp_codex_app_server/review_artifact.py) captures run-scoped excerpts and reads/writes the versioned `ReviewSession` artifact. The installed CLI uses this boundary for JSON and offline rendering. |
 | Independent selection | [select_findings.py](../hacks/select_findings.py) prototypes a selection; [propose_fixes.py](../hacks/propose_fixes.py) consumes it and restates recommendations without generating patches. |
 | CLI output | [cli.py](../src/exp_codex_app_server/cli.py) implements the accepted [`review run` and `review render` contract](specs/cli.md). It coordinates shared resolution, preflight, orchestration, evidence capture and rendering; Codex is imported only for an applicable run. |
-| Offline reports | [report_view.py](../src/exp_codex_app_server/report_view.py) selects findings for [Markdown](../src/exp_codex_app_server/markdown_report.py) or [HTML](../src/exp_codex_app_server/html_report.py) from either the versioned `ReviewSession` or legacy result inputs. Saved sessions render only embedded source context; HTML is standalone and uses embedded Pygments CSS. The experimental `render_review.py` remains separate. |
-| HTML for live reviews | [use_skills_html_highlighted.py](../hacks/use_skills_html_highlighted.py) renders reports and also has a separate runner. Excerpts read the current checkout, which may differ from the reviewed revision. |
+| Offline reports | [report_view.py](../src/exp_codex_app_server/report_view.py) selects findings for [Markdown](../src/exp_codex_app_server/markdown_report.py) or [HTML](../src/exp_codex_app_server/html_report.py) from versioned sessions and supported result inputs. Saved sessions render only embedded source context; HTML is standalone and uses embedded Pygments CSS. |
+| Direct SDK examples | The [examples in progress](../README.md#direct-sdk-examples) explore SDK calls outside the installed review workflow. |
 | Web sessions and cancellation | [interactive_review_fastapi.py](../hacks/interactive_review_fastapi.py) owns the task, queue, cleanup and Datastar patches. See [lifecycle tests](../hacks/test_interactive_review_fastapi.py). |
 
 The web experiment shares session HTML rendering between saved views and
@@ -178,22 +172,11 @@ The installed [CLI](../src/exp_codex_app_server/cli.py) maps `review run` and
 The accepted [CLI contract](specs/cli.md) uses `--runner` for execution
 mechanisms and repeatable `--reviewer` options for review definitions.
 
-The separate [single-result experiment](../hacks/review_json.py) uses legacy terminology:
-`--engine` selects an execution mechanism and `--reviewer` selects a review
-definition. It passes both, plus the target directory, scope and guidance to
-`run_review`. For example, the TOML check cannot interpret free-text guidance.
-
-The current experimental callable is named `Reviewer` and takes a request
-and an async activity callback. In the proposed vocabulary, it serves as a
-runner. The operation supplies a no-op when the caller only wants a result.
-CLI logs and web status panels use the same messages. The web trace also uses
-Codex tool details and output deltas, so it subscribes directly to the adapter
-for those diagnostics.
-
 The caller owns the asyncio task. The runner owns cleanup. Only the
 Codex adapter knows when it has a turn to interrupt. The task's outcome
 supplies success, failure or cancellation, even if the reviewer never
-started. See [observation and cancellation](specs/SPEC.md#observing-and-cancelling-a-review).
+started. The retained [interactive app](../README.md#interactive-fastapi-and-datastar-app)
+explores how to present that lifecycle in a web session.
 
 ### Keeping coverage when filtering
 
@@ -201,8 +184,8 @@ A `ReviewResult` records the result of a successful run. A `SessionResult`
 also records which reviewers were requested for each run and which runs
 failed. A completed run says the runner returned a valid result. It cannot
 prove that every requested reviewer contributed. Keep the requested reviewer
-IDs and the runner's actual attribution visible separately. Current
-experimental fields may still call reviewers `lenses`.
+IDs and the runner's actual attribution visible separately. The in-progress [selection and proposal experiments](../README.md#finding-selection-and-proposals)
+explore reusable selection context and inspectable recommendations.
 
 Distinguish a reviewer that assessed applicable input and found nothing from a
 supported reviewer with no applicable input. The first is a successful empty

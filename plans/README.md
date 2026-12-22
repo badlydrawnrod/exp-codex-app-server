@@ -1,8 +1,9 @@
 # Implementation plans
 
 Look in `plans/active/` if present. Check the relevant plan against the
-checkout before resuming. The [FastAPI experiment](../FASTAPI_DATASTAR_EXPERIMENT_PLAN.md)
-is historical.
+checkout before resuming. The [FastAPI and Datastar experiment record](../FASTAPI_DATASTAR_EXPERIMENT_PLAN.md)
+is historical documentation for an in-progress experiment; it is not a
+resumable implementation plan.
 
 ## When to create a plan
 

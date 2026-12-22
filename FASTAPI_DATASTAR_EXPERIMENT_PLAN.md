@@ -1,6 +1,7 @@
 # Experiment plan: Interactive reviews with FastAPI and Datastar
 
-**Status:** Stages 1–5 complete. This plan is the repository copy of the resumable goal.
+**Status:** Historical record. Stages 1–5 are complete; the interactive app
+remains an experiment in progress because production has no equivalent.
 
 ## Repository fit
 
@@ -12,7 +13,11 @@ This checkout is `exp-codex-app-server`, a collection of small exploratory Pytho
 - Add concise run instructions to the root `README.md` when documenting the finished experiment.
 - Preserve the existing `hacks/` scripts; do not move the experiment into `src/` or reshape the repository around it.
 
-The main references are `hacks/review_contract.py` for the shared review model and schema, `hacks/use_skills_html_highlighted.py` for the report renderer, and `hacks/use_skills_with_progress.py` for asynchronous review progress. The repository currently targets Python 3.14 or newer and manages dependencies with `uv`.
+The experiment began with prototype contract, HTML rendering and progress
+scripts. Those supporting prototypes have since been retired as production
+equivalents were added. The live app remains under `hacks/` and uses the
+production review contracts and operations. The repository targets Python
+3.14 or newer and manages dependencies with `uv`.
 
 ## Objective
 
@@ -22,7 +27,7 @@ Explore whether FastAPI and Datastar provide a simple, effective foundation for 
 
 ### 1. Serve an existing review report
 
-- [x] Read repository guidance and inspect the current experiments, especially `hacks/use_skills_html_highlighted.py`.
+- [x] Read repository guidance and inspect the early highlighted-report prototype.
 - [x] Serve a representative structured review result through FastAPI, without requiring a live Codex session.
 - [x] Base the interface on the existing HTML report and reuse its rendering where practical.
 - [x] Preserve review summaries, severity, reviewer attribution, finding navigation, source locations, syntax-highlighted excerpts, and readable presentation.
@@ -51,8 +56,8 @@ reactive display signals; the server determines the sequence and rendered conten
 
 Stage 3 assessment: The server now runs the existing bundled Grug and Skeptic
 reviewers in a read-only Codex sandbox, with repository-wide and current-change
-scope choices. The review runner lives in `hacks/review_operation.py` and
-receives activity and turn callbacks; FastAPI translates activity and validated
+scope choices. The experiment's review runner receives activity and turn
+callbacks; FastAPI translates activity and validated
 domain results into Datastar SSE patches. The SDK exposes `AsyncTurnHandle.interrupt()`,
 so a cancel control is implemented. Concurrent starts receive HTTP 409 while
 one run is active. Structured output is validated as `ReviewResult` before any
