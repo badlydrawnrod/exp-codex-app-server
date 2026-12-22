@@ -26,6 +26,7 @@ class RunnerOptionDefinition:
     """One supported runner option and its basic value constraints."""
 
     name: str
+    description: str
     validate_value: Callable[[str], str | None]
 
 
@@ -217,11 +218,16 @@ def preflight_review(
 
 
 def unrestricted_reviewer(
-    reviewer_id: str, compatible_runners: frozenset[str], *, required_runner: str | None = None
+    reviewer_id: str,
+    compatible_runners: frozenset[str],
+    *,
+    description: str | None = None,
+    required_runner: str | None = None,
 ) -> ReviewerDefinition:
     """Convenience declaration for a reviewer supporting every CLI scope."""
     return ReviewerDefinition(
         id=reviewer_id,
+        description=description or f"Review using {reviewer_id}.",
         scope_kinds=frozenset(
             {"repository", "paths", "changes", "branch", "branch_changes", "comparison", "pull_request"}
         ),
@@ -235,6 +241,7 @@ def unrestricted_runner(
     runner_id: str,
     reviewer_ids: frozenset[str],
     *,
+    description: str | None = None,
     strategies: frozenset[Strategy] = frozenset({"independent", "sequential", "joint"}),
     default_strategy: Strategy | None = "independent",
     supports_shared_context: bool = False,
@@ -242,6 +249,7 @@ def unrestricted_runner(
     """Convenience declaration for a runner supporting every CLI scope."""
     return RunnerDefinition(
         id=runner_id,
+        description=description or f"Execute reviews with {runner_id}.",
         reviewers=reviewer_ids,
         scope_kinds=frozenset(
             {"repository", "paths", "changes", "branch", "branch_changes", "comparison", "pull_request"}
@@ -253,14 +261,19 @@ def unrestricted_runner(
     )
 
 
-def non_empty_option(name: str) -> RunnerOptionDefinition:
+def non_empty_option(name: str, description: str | None = None) -> RunnerOptionDefinition:
     """Declare an option whose value must contain at least one non-space character."""
     return RunnerOptionDefinition(
         name=name,
+        description=description or f"Set the {name} option.",
         validate_value=lambda value: None if value.strip() else "must not be empty",
     )
 
 
-def string_option(name: str) -> RunnerOptionDefinition:
+def string_option(name: str, description: str | None = None) -> RunnerOptionDefinition:
     """Declare an option accepting any string, including values containing '='."""
-    return RunnerOptionDefinition(name=name, validate_value=_valid_string)
+    return RunnerOptionDefinition(
+        name=name,
+        description=description or f"Set the {name} option.",
+        validate_value=_valid_string,
+    )

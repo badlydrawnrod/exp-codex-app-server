@@ -1,4 +1,5 @@
 import io
+import json
 import subprocess
 from types import SimpleNamespace
 from pathlib import Path
@@ -6,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from exp_codex_app_server import cli
+from exp_codex_app_server.preflight import unrestricted_reviewer, unrestricted_runner
 from exp_codex_app_server.review_contract import ReviewResult
 
 
@@ -176,3 +178,185 @@ def test_core_and_render_imports_do_not_load_codex_or_web_modules():
         text=True,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_reviewers_lists_registered_definitions_outside_a_repository(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        cli,
+        "_runner_implementations",
+        lambda: pytest.fail("discovery started a runner"),
+    )
+
+    status = cli.main(["reviewers"])
+    captured = capsys.readouterr()
+
+    assert status == 0
+    assert "Reviewers:" in captured.out
+    assert "grug — Review the requested scope" in captured.out
+    assert "Runners: codex" in captured.out
+    assert captured.err == ""
+
+
+def test_reviewer_json_is_versioned_and_stably_sorted(capsys):
+    status = cli.main(["reviewers", "--format", "json"])
+    captured = capsys.readouterr()
+    payload = json.loads(captured.out)
+
+    assert status == 0
+    assert payload["version"] == 1
+    assert [item["id"] for item in payload["reviewers"]] == sorted(
+        item["id"] for item in payload["reviewers"]
+    )
+    assert set(payload["reviewers"][0]) == {
+        "id",
+        "description",
+        "compatible_runners",
+        "required_runner",
+        "scope_kinds",
+        "input_kinds",
+    }
+    assert captured.err == ""
+
+
+def test_reviewer_filter_returns_only_compatible_entries_and_empty_succeeds(
+    monkeypatch, capsys
+):
+    assert cli.main(["reviewers", "--runner", "codex"]) == 0
+    filtered = capsys.readouterr()
+    assert "grug —" in filtered.out
+    assert filtered.err == ""
+
+    monkeypatch.setattr(
+        cli,
+        "_discovery_catalogs",
+        lambda: ({}, {"codex": unrestricted_runner("codex", frozenset())}, {}),
+    )
+    assert cli.main(["reviewers", "--runner", "codex"]) == 0
+    empty = capsys.readouterr()
+    assert empty.out == "No reviewers registered.\n"
+    assert empty.err == ""
+
+
+def test_reviewer_is_listed_once_with_all_runners_and_required_runner(monkeypatch, capsys):
+    reviewer = unrestricted_reviewer(
+        "grug", frozenset({"codex", "other"}), required_runner="codex"
+    )
+    runners = {
+        "other": unrestricted_runner("other", frozenset({"grug"})),
+        "codex": unrestricted_runner("codex", frozenset({"grug"})),
+    }
+    monkeypatch.setattr(cli, "_discovery_catalogs", lambda: ({"grug": reviewer}, runners, {}))
+
+    assert cli.main(["reviewers", "--format", "json"]) == 0
+    captured = capsys.readouterr()
+    payload = json.loads(captured.out)
+
+    assert len(payload["reviewers"]) == 1
+    assert payload["reviewers"][0]["compatible_runners"] == ["codex", "other"]
+    assert payload["reviewers"][0]["required_runner"] == "codex"
+    assert captured.err == ""
+
+
+def test_unknown_runner_and_format_fail_without_discovery_output(capsys):
+    assert cli.main(["reviewers", "--runner", "missing"]) == 2
+    unknown_runner = capsys.readouterr()
+    assert unknown_runner.out == ""
+    assert "Unknown runner: missing" in unknown_runner.err
+
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(["reviewers", "--format", "yaml"])
+    unsupported = capsys.readouterr()
+    assert exc_info.value.code == 2
+    assert unsupported.out == ""
+    assert "invalid choice" in unsupported.err
+
+
+def test_runner_list_and_detail_json_have_documented_shapes(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        cli,
+        "_runner_implementations",
+        lambda: pytest.fail("discovery started a runner"),
+    )
+    assert cli.main(["runners", "--format", "json"]) == 0
+    listing = capsys.readouterr()
+    list_payload = json.loads(listing.out)
+    assert list_payload["version"] == 1
+    assert list_payload["runners"] == [
+        {
+            "id": "codex",
+            "description": "Run bundled reviewers with the OpenAI Codex app server.",
+        }
+    ]
+    assert listing.err == ""
+
+    assert cli.main(["runners", "show", "codex", "--format", "json"]) == 0
+    detail = capsys.readouterr()
+    detail_payload = json.loads(detail.out)
+    assert detail_payload["version"] == 1
+    runner = detail_payload["runner"]
+    assert runner["id"] == "codex"
+    assert runner["reviewers"] == sorted(runner["reviewers"])
+    assert runner["scope_kinds"] == sorted(runner["scope_kinds"])
+    assert runner["input_kinds"] == sorted(runner["input_kinds"])
+    assert runner["strategies"] == sorted(runner["strategies"])
+    assert runner["options"] == [
+        {
+            "name": "guidance",
+            "description": "Additional instructions supplied to the Codex runner.",
+        }
+    ]
+    assert detail.err == ""
+
+
+def test_runner_detail_text_names_absent_default_strategy(monkeypatch, capsys):
+    runner = unrestricted_runner(
+        "fixture", frozenset(), default_strategy=None, description="Fixture runner."
+    )
+    monkeypatch.setattr(cli, "_discovery_catalogs", lambda: ({}, {"fixture": runner}, {}))
+
+    assert cli.main(["runners", "show", "fixture"]) == 0
+    captured = capsys.readouterr()
+    assert "Default strategy: (none)" in captured.out
+    assert "Options:\n  (none)" in captured.out
+    assert captured.err == ""
+
+
+def test_unknown_runner_detail_has_no_stdout(capsys):
+    assert cli.main(["runners", "show", "missing"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "Unknown runner: missing" in captured.err
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    [
+        (["run", "--help"], "review reviewers"),
+        (["run", "--help"], "review runners show ID"),
+        (["runners", "--help"], "review runners show ID"),
+    ],
+)
+def test_discovery_commands_are_referenced_in_help(arguments, expected, capsys):
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(arguments)
+    captured = capsys.readouterr()
+
+    assert exc_info.value.code == 0
+    assert expected in captured.out
+    assert captured.err == ""
+
+
+def test_target_skill_with_registered_name_does_not_affect_discovery(tmp_path, monkeypatch, capsys):
+    skill = tmp_path / "grug" / "SKILL.md"
+    skill.parent.mkdir()
+    skill.write_text("---\ndescription: target-controlled description\n---\n")
+    monkeypatch.chdir(tmp_path)
+
+    assert cli.main(["reviewers", "--format", "json"]) == 0
+    captured = capsys.readouterr()
+
+    assert "target-controlled description" not in captured.out
+    assert "Review the requested scope" in captured.out
+    assert captured.err == ""

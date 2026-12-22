@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import sys
 from pathlib import Path
 from typing import Sequence
@@ -25,7 +26,14 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="review", description="Run and render repository reviews")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    run = commands.add_parser("run", help="run reviewers against a repository")
+    run = commands.add_parser(
+        "run",
+        help="run reviewers against a repository",
+        epilog=(
+            "Find reviewer IDs with 'review reviewers'. List runners with "
+            "'review runners'; inspect one with 'review runners show ID'."
+        ),
+    )
     run.add_argument("target", help="repository to review; resolved from the current directory")
     run.add_argument("--reviewer", action="append", required=True, metavar="REVIEWER")
     run.add_argument("--runner")
@@ -44,6 +52,22 @@ def _parser() -> argparse.ArgumentParser:
     render.add_argument("input", help="JSON artifact path, or - to read stdin")
     render.add_argument("--format", choices=("markdown", "html"), required=True)
     render.add_argument("--severity", choices=("info", "low", "medium", "high"))
+
+    reviewers = commands.add_parser("reviewers", help="list registered reviewers")
+    reviewers.add_argument("--runner", metavar="ID", help="show reviewers compatible with this runner")
+    reviewers.add_argument("--format", choices=("text", "json"), default="text")
+
+    runners = commands.add_parser(
+        "runners",
+        help="list registered runners",
+        epilog="Inspect a runner with: review runners show ID",
+    )
+    runners.add_argument("--format", choices=("text", "json"), default="text")
+    runner_commands = runners.add_subparsers(dest="runner_command")
+    runner_show = runner_commands.add_parser("show", help="show a runner's capabilities")
+    runner_show.add_argument("id", metavar="ID")
+    runner_show.add_argument("--format", choices=("text", "json"), default="text")
+    runners.set_defaults(runner_command="list")
     return parser
 
 
@@ -142,6 +166,84 @@ def _runner_implementations():
     return {"codex": CodexReviewer()}
 
 
+def _discovery_catalogs():
+    # Discovery reads definitions only; it does not load runner implementations.
+    from .runners.definitions import (
+        CODEX_OPTION_DEFINITIONS,
+        CODEX_REVIEWER_DEFINITIONS,
+        CODEX_RUNNER_DEFINITION,
+    )
+
+    return (
+        CODEX_REVIEWER_DEFINITIONS,
+        {CODEX_RUNNER_DEFINITION.id: CODEX_RUNNER_DEFINITION},
+        CODEX_OPTION_DEFINITIONS,
+    )
+
+
+def _reviewers_command(args: argparse.Namespace) -> str:
+    from .discovery import reviewer_records
+
+    reviewers, runners, _options = _discovery_catalogs()
+    if args.runner is not None and args.runner not in runners:
+        raise ValueError(f"Unknown runner: {args.runner}")
+    records = reviewer_records(reviewers, runners)
+    if args.runner is not None:
+        records = tuple(
+            record for record in records if args.runner in record["compatible_runners"]
+        )
+    if args.format == "json":
+        return json.dumps({"version": 1, "reviewers": records}, indent=2) + "\n"
+    if not records:
+        return "No reviewers registered.\n"
+    lines = ["Reviewers:"]
+    for record in records:
+        lines.append(f"{record['id']} — {record['description']}")
+        lines.append(f"  Runners: {', '.join(record['compatible_runners'])}")
+    return "\n".join(lines) + "\n"
+
+
+def _runner_text(record: dict[str, object]) -> str:
+    lines = [
+        f"Runner: {record['id']}",
+        f"Description: {record['description']}",
+        f"Reviewers: {', '.join(record['reviewers']) or '(none)'}",
+        f"Scope kinds: {', '.join(record['scope_kinds']) or '(none)'}",
+        f"Input kinds: {', '.join(record['input_kinds']) or '(none)'}",
+        f"Strategies: {', '.join(record['strategies']) or '(none)'}",
+        f"Default strategy: {record['default_strategy'] or '(none)'}",
+        "Options:",
+    ]
+    options = record["options"]
+    if options:
+        lines.extend(f"  {option['name']} — {option['description']}" for option in options)
+    else:
+        lines.append("  (none)")
+    return "\n".join(lines) + "\n"
+
+
+def _runners_command(args: argparse.Namespace) -> str:
+    from .discovery import runner_records
+
+    reviewers, runners, options = _discovery_catalogs()
+    records = runner_records(reviewers, runners, options)
+    if args.runner_command == "show":
+        record = next((item for item in records if item["id"] == args.id), None)
+        if record is None:
+            raise ValueError(f"Unknown runner: {args.id}")
+        if args.format == "json":
+            return json.dumps({"version": 1, "runner": record}, indent=2) + "\n"
+        return _runner_text(record)
+    if args.format == "json":
+        listing = [{"id": record["id"], "description": record["description"]} for record in records]
+        return json.dumps({"version": 1, "runners": listing}, indent=2) + "\n"
+    if not records:
+        return "No runners registered.\n"
+    lines = ["Runners:"]
+    lines.extend(f"{record['id']} — {record['description']}" for record in records)
+    return "\n".join(lines) + "\n"
+
+
 async def _run(args: argparse.Namespace) -> tuple[str, int]:
     from .providers.github import GitHubProvider
     from .orchestrate import orchestrate_session
@@ -203,8 +305,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.format == "json" and args.severity is not None:
                 raise ValueError("--severity cannot be used with JSON output")
             output, status = asyncio.run(_run(args))
-        else:
+        elif args.command == "render":
             output = _render_command(args)
+            status = 0
+        elif args.command == "reviewers":
+            output = _reviewers_command(args)
+            status = 0
+        else:
+            output = _runners_command(args)
             status = 0
     except KeyboardInterrupt:
         return 130

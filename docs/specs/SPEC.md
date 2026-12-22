@@ -1,5 +1,11 @@
 # Behaviour index
 
+## Review discovery
+
+The [review discovery contract](review-discovery.md) defines accepted offline
+listings of registered reviewers and runners, including runner capabilities.
+Runner configuration and profile discovery remain deferred.
+
 ## Review CLI
 
 The accepted [review CLI contract](cli.md) defines `review run` and
