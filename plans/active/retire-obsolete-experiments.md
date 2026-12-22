@@ -7,14 +7,12 @@ that no longer provide unique evidence or answer an open engineering question.
 Readers should find the supported production workflow in the README, specs and
 contributor guidance without being sent to retired scripts.
 
-An experiment is a removal candidate when its useful capability is implemented
-in production or its question is no longer relevant, it is not required by a
-production build or test, and its source or fixtures do not preserve unique
-evidence needed by an open decision. Retain experiments that still meet all
-three tests or whose retirement would erase material evidence. Supporting tests,
-fixtures and vendored assets follow the disposition of the experiment that uses
-them. Record the reason for each removal or retention in the inventory during
-the work.
+Remove an experiment only when production provides an equivalent capability.
+Keep every experiment whose capability has no production equivalent: it is
+still in progress, even if its question otherwise appears old. Retain its
+supporting tests, fixtures and vendored assets. Remove supporting material
+only with an experiment that has an equivalent production capability. Record
+the comparison and reason for each disposition in the inventory.
 
 ## Scope
 
@@ -64,7 +62,9 @@ not add or alter acceptance IDs in the CLI contract.
 
 ## Stages
 
-- [ ] Inventory `hacks/` and trace repository references.
+- [x] Inventory `hacks/` and trace repository references. See
+  [experiment inventory](experiment-inventory.md); all 46 files have an
+  initial disposition and repository references are recorded.
 - [ ] Confirm dispositions against current production behavior and open
   decisions; record any unresolved consequential decision before deletion.
 - [ ] Update documentation and repository guidance to remove retired
@@ -75,13 +75,18 @@ not add or alter acceptance IDs in the CLI contract.
 
 ## Evidence
 
-Not started. Record the checked tree, inventory, search commands, production
-test result and any unverified retained or unresolved items at each checkpoint.
+Stage 1 complete against the current checkout on 2026-12-22. The user clarified
+that any experiment without a production equivalent must be retained as
+in-progress work; the [experiment inventory](experiment-inventory.md) reflects
+that rule. It records all 46 files, initial
+dispositions, repository references, production counterparts and stage 2
+questions. No tests were run; this stage was read-only apart from the plan and
+inventory edits.
 
 ## Next action
 
-Start with a complete inventory of `hacks/` and a repository-wide reference
-search. Compare each experiment with the production implementation before
-choosing its disposition; the existing docs establish that `hacks/` is outside
-the production dependency boundary but do not establish that every experiment
-is now unnecessary.
+Compare each inventory recommendation with production behavior and tests,
+using equivalent capability as the removal gate. Keep experiments with no
+production equivalent, including the web app and selection/proposal pipeline;
+then check for unique behavior in tests and artifacts before preparing
+documentation or deletion changes.
