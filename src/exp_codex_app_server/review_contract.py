@@ -131,6 +131,7 @@ class ReviewerDefinition(ReviewModel):
     """Capabilities declared by one review definition."""
 
     id: str = Field(min_length=1)
+    description: str = Field(min_length=1)
     scope_kinds: frozenset[ScopeKind]
     input_kinds: frozenset[InputKind]
     compatible_runners: frozenset[str] = Field(min_length=1)
@@ -150,6 +151,7 @@ class RunnerDefinition(ReviewModel):
     """Capabilities declared by an execution adapter."""
 
     id: str = Field(min_length=1)
+    description: str = Field(min_length=1)
     reviewers: frozenset[str]
     scope_kinds: frozenset[ScopeKind]
     input_kinds: frozenset[InputKind]
