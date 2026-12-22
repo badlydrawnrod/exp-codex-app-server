@@ -5,7 +5,7 @@ from html.parser import HTMLParser
 
 import pytest
 
-from exp_codex_app_server.html_report import render_html
+from exp_codex_app_server.html_report import render_html, render_html_fragments
 from exp_codex_app_server.markdown_report import render_markdown
 from exp_codex_app_server.review_artifact import dumps_session, loads_session
 from exp_codex_app_server.review_contract import (
@@ -150,7 +150,7 @@ def test_file_and_saved_artifact_reports_are_identical_without_checkout(tmp_path
     assert "Options" in markdown and "model=review=model=x" in markdown
     assert "Options" in html and "model=review=model=x" in html
     assert "Paths" in markdown and "src" in html
-    assert "<script>" not in html
+    assert html.count("<script>") == 1 and "&lt;script&gt;" in html
 
 
 def test_markdown_fence_exceeds_backtick_run_in_excerpt(tmp_path: Path) -> None:
@@ -171,10 +171,42 @@ def test_html_is_standalone_escaped_navigable_and_highlights_known_code(tmp_path
     assert "href=\"#coverage\"" in html
     assert "href=\"#run-1\"" in html and "href=\"#finding-1\"" in html
     assert "href=\"#overview\"" in html
-    assert "<script>" not in html and "&lt;script&gt;" in html
+    assert html.count("<script>") == 1 and "&lt;script&gt;" in html
     assert "&lt;img src=x onerror=alert(1)&gt;" in html
     assert "http://" not in html and "https://" not in html
     assert 'data-show="$severity' in interactive_html
+
+
+def test_standalone_system_theme_css_is_scoped_from_shared_fragments(tmp_path: Path) -> None:
+    session = make_session(tmp_path)
+    html = render_html(session)
+    navigation, _document = render_html_fragments(session, interactive=True)
+
+    assert '<body id="overview" class="standalone-report" data-theme="system">' in html
+    assert "body.standalone-report {" in html
+    assert "color-scheme: light" in html
+    assert "@media screen and (prefers-color-scheme: dark)" in html
+    assert "@media print" in html
+    assert "body.standalone-report pre," in html
+    assert "body.standalone-report p code" in html
+    assert 'body.standalone-report[data-theme="system"] .highlight' in html
+    assert 'body.standalone-report[data-theme="dark"] .highlight' in html
+    assert 'body.standalone-report[data-theme="dark"] .high' in html
+    assert 'body.standalone-report[data-theme="dark"] .medium' in html
+    assert 'body.standalone-report[data-theme="dark"] .low' in html
+    assert "@media screen and (prefers-color-scheme: dark)" not in navigation
+    assert "body.standalone-report" not in navigation
+
+
+def test_standalone_theme_control_is_native_and_updates_only_open_document(tmp_path: Path) -> None:
+    html = render_html(make_session(tmp_path))
+
+    assert '<fieldset class="theme-control"><legend>Color theme</legend>' in html
+    assert 'name="report-theme" value="system" checked>System' in html
+    assert 'name="report-theme" value="light">Light' in html
+    assert 'name="report-theme" value="dark">Dark' in html
+    assert 'document.body.dataset.theme = control.value' in html
+    assert "localStorage" not in html
 
 
 def test_html_keeps_source_and_inline_code_readable_and_escaped(tmp_path: Path) -> None:
@@ -218,7 +250,7 @@ def test_html_keeps_source_and_inline_code_readable_and_escaped(tmp_path: Path) 
     assert parser.source == source
     assert "pre.highlight {background:#f3f5f4;color:#1c3035}" in html
     assert "<code>value &lt; limit</code> and &lt;script&gt;." in html
-    assert "<script>" not in html
+    assert html.count("<script>") == 1
 
 
 def test_exact_filter_keeps_coverage_outcomes_and_original_counts(tmp_path: Path) -> None:
