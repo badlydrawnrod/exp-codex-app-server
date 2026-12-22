@@ -40,7 +40,7 @@ rule.
    equivalent single source in the existing registry) and expose deterministic
    reviewer and runner discovery data from those catalogs. Validate reviewer
    and runner compatibility in both directions, matching preflight behavior.
-3. Add `review reviewers` and `review runners` text and JSON commands,
+3. [x] Add `review reviewers` and `review runners` text and JSON commands,
    including runner detail, filtering, sorting, output stream behavior and
    error handling. Ensure the paths load catalogs without resolving a target
    or importing/starting runner implementations.
@@ -80,7 +80,7 @@ implementation evidence is collected.
 - [x] Expose registered metadata — use one registry source for capability and
   description data; verify bidirectional compatibility and stable discovery
   records with unit tests.
-- [ ] Implement discovery commands — cover DISC-01–05 and DISC-07–11 with
+- [x] Implement discovery commands — cover DISC-01–05 and DISC-07–11 with
   command-level tests for human and JSON output, offline behavior and errors.
 - [ ] Update help and verify the full behavior — cover DISC-06 and DISC-12,
   then run `uv run --locked pytest tests/` and record results for all DISC IDs.
@@ -88,29 +88,24 @@ implementation evidence is collected.
 
 ## Evidence
 
-Contract and metadata stages have completed. Discovery command acceptance
-checks remain unverified:
+Contract, metadata and command stages have completed. Help checks and the full
+suite remain to be run:
 
-- `src/exp_codex_app_server/cli.py` currently registers only `run` and
-  `render`; `_catalogs()` is the shared source for execution definitions.
-- `src/exp_codex_app_server/runners/definitions.py` declares the current
-  Codex runner, reviewers and option names. Reviewer IDs are currently global
-  keys in `CODEX_REVIEWER_DEFINITIONS`.
-- `src/exp_codex_app_server/review_contract.py` capability models do not
-  currently carry descriptions. `RunnerOptionDefinition` in `preflight.py`
-  stores a name and validator, not a description.
-- Existing production tests in `tests/` cover preflight capability and
-  option validation; discovery-specific evidence remains to be added.
-- `docs/specs/review-discovery.md` now records accepted reviewer ID uniqueness,
-  complete reviewer capability JSON, registered description ownership and
-  deferred runner configuration/profile discovery.
-- `uv run --locked pytest tests/test_discovery.py tests/test_preflight.py` —
-  passed, 22 tests. Covers registered descriptions, stable discovery records,
-  sorted option metadata, catalog key checks and compatibility in both
-  directions, plus existing preflight behavior.
+- `src/exp_codex_app_server/cli.py` now handles reviewer listing, runner
+  listing and runner detail using registered definitions only. The paths do
+  not resolve a target or construct a runner.
+- `src/exp_codex_app_server/discovery.py` supplies stable JSON-ready records
+  and rejects catalog key or bidirectional compatibility mismatches.
+- `uv run --locked pytest tests/test_review_cli.py tests/test_discovery.py` —
+  passed, 31 tests. Covers text and JSON commands, outside-repository use,
+  filtering including empty results, multi-runner compatibility, ordering,
+  target skill isolation, no runner startup, unknown IDs, unsupported format
+  and output streams. No gaps found for DISC-01–05 or DISC-07–11.
+- `git diff --check` — passed.
+- DISC-06 and DISC-12 are pending CLI help updates and have no evidence yet.
 
 ## Next action
 
-Implement the reviewer and runner discovery CLI commands and their command
-level acceptance checks. The metadata and stable record helpers are in place;
-runner configuration selection and recording stay out of scope.
+Update help with discovery cross-references, verify DISC-06 and DISC-12, then
+run the full production suite. Runner configuration selection and recording
+stay out of scope.

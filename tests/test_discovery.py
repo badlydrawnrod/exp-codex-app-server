@@ -69,3 +69,15 @@ def test_discovery_records_sort_runner_options_by_name() -> None:
     record = runner_records(reviewers, runners, options)[0]
 
     assert [item["name"] for item in record["options"]] == ["alpha", "zeta"]
+
+
+def test_discovery_records_sort_runner_ids() -> None:
+    reviewers = {
+        "grug": unrestricted_reviewer("grug", frozenset({"zeta", "alpha"}))
+    }
+    runners = {
+        "zeta": unrestricted_runner("zeta", frozenset({"grug"})),
+        "alpha": unrestricted_runner("alpha", frozenset({"grug"})),
+    }
+
+    assert [item["id"] for item in runner_records(reviewers, runners)] == ["alpha", "zeta"]
