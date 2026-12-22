@@ -155,7 +155,7 @@ command contract.
 | CLI output | [cli.py](../src/exp_codex_app_server/cli.py) implements the accepted [`review run` and `review render` contract](specs/cli.md). It coordinates shared resolution, preflight, orchestration, evidence capture and rendering; Codex is imported only for an applicable run. |
 | Offline reports | [report_view.py](../src/exp_codex_app_server/report_view.py) selects findings for [Markdown](../src/exp_codex_app_server/markdown_report.py) or [HTML](../src/exp_codex_app_server/html_report.py) from versioned sessions and supported result inputs. Saved sessions render only embedded source context; HTML is standalone and uses embedded Pygments CSS. |
 | Direct SDK examples | The [examples in progress](../README.md#direct-sdk-examples) explore SDK calls outside the installed review workflow. |
-| Web sessions and cancellation | [interactive_review_fastapi.py](../hacks/interactive_review_fastapi.py) owns the task, queue, cleanup and Datastar patches. See [lifecycle tests](../hacks/test_interactive_review_fastapi.py). |
+| Web sessions and cancellation | [interactive_review_fastapi.py](../hacks/interactive_review_fastapi.py) owns the task, queue, cleanup and Datastar patches; [interactive_report.py](../hacks/interactive_report.py) renders its live shell. See [lifecycle tests](../hacks/test_interactive_review_fastapi.py). |
 
 The web experiment shares session HTML rendering between saved views and
 live completion. Its live shell owns controls and connection state. Check

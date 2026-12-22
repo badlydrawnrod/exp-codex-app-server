@@ -26,42 +26,31 @@ production independence from `hacks/`.
 | `hacks/explain_repo.py` | Minimal synchronous SDK example; no repository docs or callers found. | **Retain.** No production command explains a repository; this remains a distinct SDK experiment. |
 | `hacks/explain_repo_async.py` | Minimal asynchronous SDK example; no repository docs or callers found. | **Retain.** No production command exposes this direct asynchronous SDK example. |
 | `hacks/explain_repo_streaming_async.py` | Minimal streaming SDK example; no repository docs or callers found. | **Retain.** Production progress callbacks are not an equivalent direct SDK streaming example. |
-| `hacks/intent_artifact.py` | Provisional request-plus-result artifact; imported by artifact and proposal tests. No direct doc link found. Production session request/artifact is in `review_session.py` and `review_artifact.py`. | **Remove.** Provisional wrapper is superseded by the production session artifact; confirm whether any unique metadata is absent in stage 2. |
-| `hacks/interactive_review_fastapi.py` | FastAPI/Datastar live review app. README documents it; architecture and SPEC.md point to lifecycle behavior/tests. Historical plan: `FASTAPI_DATASTAR_EXPERIMENT_PLAN.md`. No production web app counterpart. | **Retain.** The interactive web workflow, cancellation and disconnect behavior have no production equivalent. |
+| `hacks/intent_artifact.py` | Experimental reviewer request and result wrapper used by the saved selection/proposal pipeline and web saved-view tests. | **Retain.** The standalone selection/proposal workflow has no production equivalent, and this wrapper preserves its requested reviewer and guidance. |
+| `hacks/interactive_report.py` | Extracted custom report shell imported by the retained interactive app. | **Retain.** The themed live report and Datastar controls support the web workflow with no production web equivalent. |
+| `hacks/interactive_review_fastapi.py` | FastAPI/Datastar live review app. README and architecture document it; historical plan: `FASTAPI_DATASTAR_EXPERIMENT_PLAN.md`. No production web app counterpart. | **Retain.** The interactive web workflow, cancellation and disconnect behavior have no production equivalent. It now uses the production Codex runner. |
 | `hacks/list_models.py` | SDK model-listing utility; no docs or callers found. | **Retain.** No production command lists SDK models; keep as an SDK exploration utility. |
 | `hacks/propose_fixes.py` | Converts saved selection JSON and explicit sources into inspectable proposal text; no patch writing. Used by proposal tests. Architecture describes the selection/proposal prototype. No production proposal API. | **Retain.** Proposal generation has no production equivalent and remains an in-progress experiment. |
-| `hacks/pyproject_reviewer.py` | Deterministic TOML reviewer used by `review_json.py` and operation tests. README and architecture describe the retained no-Codex experiment. | **Retain.** Production does not provide a TOML syntax reviewer; this experiment covers a distinct deterministic reviewer capability. |
+| `hacks/pyproject_reviewer.py` | Deterministic TOML reviewer with its own small request shape. README and architecture describe the retained no-Codex experiment. | **Retain.** Production does not provide a TOML syntax reviewer; this experiment covers a distinct deterministic reviewer capability. |
 | `hacks/render_review.py` | Offline renderer for old single-result and `SessionResult` JSON. README and SPEC.md contained usage and output descriptions before stage 3 retired those references. Production equivalents: `cli.py`, `report_view.py`, Markdown/HTML renderers and `review_artifact.py`. | **Remove.** Superseded saved-session renderer and CLI; retire its old input shape documentation with it. |
-| `hacks/review_artifact.py` | Provisional combined review/session/source artifact used by selection/proposal experiments and their tests. Architecture and SPEC.md refer to it by name as a separate experiment. Production artifact is `src/exp_codex_app_server/review_artifact.py`. | **Remove.** The production artifact owns the supported session/source capture contract; experimental imports should not be kept as compatibility API. |
+| `hacks/review_artifact.py` | Experimental wrapper combining intent, session outcomes, explicit source captures and unique session identity. Used by the retained selection/proposal pipeline and saved web views. | **Retain.** Production session artifacts do not provide the reusable selection/proposal pipeline's wrapper and input format. |
 | `hacks/review_json.py` | Old single-result review command; README and SPEC.md documented its command, flags and output before stage 3 removed those instructions. | **Remove.** Replaced by installed `review run`; README's examples should point only to the installed CLI. |
 | `hacks/review_threads_json.py` | Old session/thread command with together/separate modes; used by several artifact tests. README, SPEC.md and architecture described it before stage 3 removed those instructions. | **Remove.** Production `review run` plus session orchestration now provide run grouping and versioned outcomes; old JSON shape is not the supported contract. |
 | `hacks/select_findings.py` | Provisional selection JSON producer; consumed by `propose_fixes.py`. Architecture describes it. Production `report_view.py` selects findings for reports but does not emit this selection artifact. | **Retain.** A reusable selection artifact is not a production output and the proposal experiment consumes it. |
 | `hacks/skill_discovery.py` | Experimental Codex extra-skill-root discovery used by two HTML/progress examples. `docs/philosophy.md` linked it before stage 3 updated the example to the production package resource. Production resolver is `runners/skills.py`. | **Remove.** Production package-resource discovery supersedes it; preserve only production skill guidance. |
-| `hacks/source_artifact.py` | Provisional independent source-capture artifact imported by its tests and proposal code. SPEC.md links a related test. Production evidence capture and artifact handling are in `review_source.py` and `review_artifact.py`. | **Remove.** Likely superseded; stage 2 should compare its digest/path validation guarantees with production before removal. |
+| `hacks/source_artifact.py` | Explicit source-capture sidecar used by selection/proposal code and its tests. Production has run-scoped evidence capture, but no sidecar consumed by the retained selection workflow. | **Retain.** The proposal experiment still consumes its captured source evidence; this input has no production equivalent. |
 | `hacks/use_skills.py` | Early direct skill invocation sample; no README command reference (README points to the Pydantic sample). | **Remove.** Production Codex runner owns bundled reviewer invocation. |
 | `hacks/use_skills_html.py` | Early Codex-to-HTML prototype with its own result models; no direct docs found. | **Remove.** Production report path supersedes the prototype; highlighted/progress examples cover later exploration. |
-| `hacks/use_skills_html_highlighted.py` | Codex review plus highlighted HTML prototype; used as input to web experiment. Architecture and the historical FastAPI plan referenced it; stage 3 removed the current architecture reference and retained historical context only. | **Remove.** Runner and standalone HTML rendering are now production capabilities; any unique live UI behavior belongs to the web experiment. |
+| `hacks/use_skills_html_highlighted.py` | Earlier combined SDK runner and highlighted web report prototype. Its report shell was extracted to `hacks/interactive_report.py`; its runner duplicated production. | **Remove.** Production owns the Codex runner; the retained web-specific report shell remains with the interactive app. |
 | `hacks/use_skills_pydantic.py` | Pydantic review result sample; explicitly documented in README. | **Remove.** Production review models and CLI replace this representation example; remove its README instructions. |
 | `hacks/use_skills_pydantic_debug.py` | Debug version of the Pydantic result sample; no docs/callers found. | **Retain.** Keep this distinct debugging experiment; production has no equivalent debug sample. |
-| `hacks/use_skills_with_progress.py` | Async Codex progress and highlighted report prototype; used as input to web experiment. Historical plan references it. | **Remove.** Production runner exposes progress callbacks; live presentation behavior is isolated in the web app. |
+| `hacks/use_skills_with_progress.py` | Async Codex progress and highlighted report prototype; used as input to web experiment. | **Remove.** Production runner exposes progress callbacks; live presentation behavior is isolated in the web app. |
 
 ## Reviewer skill copies
 
-All seven files below compare byte-for-byte equal (`cmp`) with their
-`src/exp_codex_app_server/runners/reviewer_skills/<name>/SKILL.md`
-counterparts. `docs/skills.md` describes the experimental copies as runtime
-inputs; `docs/philosophy.md` uses the Grug copy as an example. The package
-copies are the production source of truth.
-
-| File | Initial disposition and reason |
-| --- | --- |
-| `hacks/skills/aiken-drum-review/SKILL.md` | **Remove.** Identical packaged production skill. |
-| `hacks/skills/emerging-patterns-review/SKILL.md` | **Remove.** Identical packaged production skill. |
-| `hacks/skills/grug-review/SKILL.md` | **Remove.** Identical packaged production skill; update philosophy example. |
-| `hacks/skills/nasreddin-review/SKILL.md` | **Remove.** Identical packaged production skill. |
-| `hacks/skills/productionization-review/SKILL.md` | **Remove.** Identical packaged production skill. |
-| `hacks/skills/sisyphus-review/SKILL.md` | **Remove.** Identical packaged production skill. |
-| `hacks/skills/skeptic-review/SKILL.md` | **Remove.** Identical packaged production skill. |
+All seven duplicate skill files were removed in stage 4 after byte-for-byte
+comparison with the packaged production resources. Production skill files are
+the source of truth.
 
 ## Static assets
 
@@ -80,18 +69,20 @@ the old implementation.
 
 | File | Subject and internal callers | Initial disposition and reason |
 | --- | --- | --- |
-| `hacks/test_intent_artifact.py` | `intent_artifact.py`; run as a subprocess in itself. | **Remove.** Follows the provisional intent artifact. |
+| `hacks/test_experiment_fixtures.py` | Shared controlled reviewer, session builder and source fixture for retained experiments. | **Retain.** It replaces helpers formerly coupled to the retired thread command test module. |
+| `hacks/test_intent_artifact.py` | `intent_artifact.py`; run as a subprocess in itself. | **Retain.** Covers the retained request/result wrapper used by selection and saved web views. |
 | `hacks/test_interactive_review_fastapi.py` | Lifecycle tests for interactive app; linked by README, architecture and SPEC.md. | **Retain.** Tests the retained interactive workflow that production does not provide. |
+| `hacks/test_pyproject_reviewer.py` | Focused valid, invalid and rejected-input cases for `pyproject_reviewer.py`. | **Retain.** The TOML reviewer has no production equivalent. |
 | `hacks/test_proposal_pipeline.py` | End-to-end intent/artifact/selection/proposal pipeline; imports related experiment tests/fixtures. | **Retain.** Covers the retained proposal workflow, which has no production counterpart. |
 | `hacks/test_propose_fixes.py` | Proposal consumer and format. | **Retain.** Tests the retained proposal experiment. |
 | `hacks/test_render_review.py` | Old report CLI and production report functions. | **Remove.** Old command is superseded; production report behavior is covered under `tests/test_review_reports.py`. |
 | `hacks/test_report_sources.py` | Trusted source resolution for production report functions. | **Remove.** Production source evidence/report behavior is covered by production report and artifact tests; retain no duplicate experiment fixture. |
-| `hacks/test_review_artifact.py` | Provisional artifact wrapper; imports `review_threads_json`, `intent_artifact`, and artifact fixtures. | **Remove.** Follows old artifact and command formats; production artifact has `tests/test_review_artifact.py`. |
-| `hacks/test_review_contract.py` | Round-trip fixture for production `ReviewResult`, imported by multiple hack tests, including retained proposal tests. | **Retain as a fixture source or extract fixtures before removal.** Its contract assertions duplicate `tests/test_review_contracts.py`, but retained experiments still import `EMPTY_REVIEW` and `TWO_LENS_REVIEW`. |
-| `hacks/test_review_json.py` | Old single-result command and Codex adapter; also contains TOML reviewer checks imported by operation tests. | **Retain and split in cleanup.** Remove old command/adapter cases, but preserve the TOML reviewer cases because production has no TOML reviewer. |
-| `hacks/test_review_operation.py` | Cancellation/activity behavior across old adapter, TOML reviewer and thread command. | **Retain and split in cleanup.** Keep cases for the unique TOML reviewer; production Codex cancellation/activity is covered by `tests/test_codex_runner.py` and `tests/test_orchestrate.py`. |
-| `hacks/test_review_threads_json.py` | Old session command and output shape; its `ControlledReviewer` helper is imported by retained selection tests. | **Remove command tests; move the helper first.** Production orchestration/CLI tests cover session execution; retained selection tests need the helper without importing this obsolete command test module. |
-| `hacks/test_select_findings.py` | Provisional selection artifact; imports artifact fixtures and report command. | **Retain.** Tests the non-production selection artifact used by proposal experiments. |
+| `hacks/test_review_artifact.py` | Experimental intent/session/source wrapper; uses controlled fixtures now extracted to `test_experiment_fixtures.py`. | **Retain.** Checks the artifact behavior needed by selection/proposal and saved web experiments. |
+| `hacks/test_review_contract.py` | Shared `EMPTY_REVIEW` and `TWO_LENS_REVIEW` payloads imported by retained experiments. | **Retain as fixtures only.** Production contract assertions live in `tests/test_review_contracts.py`; the payloads seed unique web and proposal experiments. |
+| `hacks/test_review_json.py` | Mixed old single-result command and TOML reviewer tests. | **Remove.** Its unique TOML cases moved to `test_pyproject_reviewer.py`; command/adapter cases are covered by production. |
+| `hacks/test_review_operation.py` | Cancellation/activity behavior across old adapter, TOML reviewer and thread command. | **Remove.** The unique TOML activity case is in `test_pyproject_reviewer.py`; production cancellation/activity is covered by canonical tests. |
+| `hacks/test_review_threads_json.py` | Old session command tests and the `ControlledReviewer` fixture used by selection tests. | **Remove.** The controlled reviewer and session setup moved to `test_experiment_fixtures.py`; production covers the command capability. |
+| `hacks/test_select_findings.py` | Provisional selection artifact; imports retained artifact fixtures. | **Retain.** Tests the non-production selection artifact used by proposal experiments. |
 | `hacks/test_session_reports.py` | Old `SessionResult` report shape and renderer. | **Remove.** Production session/report behavior is covered by `tests/test_review_reports.py`; this file also depends on old renderer helpers. |
 | `hacks/test_source_artifact.py` | Provisional source artifact capture/resolve. | **Remove.** Production source evidence is covered by `tests/test_review_artifact.py` and report tests; verify any unique behavior first. |
 | `hacks/test_web_saved_review.py` | Saved and live pages in interactive app. | **Retain.** Tests saved/live behavior of the retained web experiment. |
@@ -123,20 +114,20 @@ the old implementation.
   experiment, which has no production equivalent; stage 3 should mark its
   historical status and repair or remove obsolete links/references.
 
-## Initial classification summary
+## Cleanup outcome
 
-- **Remove candidates:** legacy adapters/commands/artifacts/renderers, duplicate
-  skill copies, and their tests where production coverage is equivalent.
-- **Retain:** experiments without a production equivalent, including the
-  direct SDK examples, TOML reviewer, interactive web app, selection/proposal
-  pipeline and their supporting tests/assets.
-- **Split before deletion:** `test_review_json.py` and
-  `test_review_operation.py` contain both superseded Codex-command tests and
-  tests for the retained TOML reviewer. `test_review_threads_json.py` and
-  `test_review_artifact.py` provide helpers imported by retained selection
-  tests; move those helpers before removing their obsolete command/artifact
-  tests. `test_review_contract.py` supplies fixtures to retained experiment
-  tests; extract those fixtures or keep the helper module.
+Removed legacy review commands, their renderer, duplicate Codex and skill
+loading adapters, early direct-review examples, and tests covered by
+production. Kept the TOML reviewer, direct SDK examples, interactive web app,
+and selection/proposal pipeline because production has no equivalent for
+those capabilities. Extracted the app's custom report shell to
+`hacks/interactive_report.py`; the app now uses the production Codex runner.
+
+The retained selection/proposal and saved-web experiments still use the
+experimental intent, review and source artifacts. Their combined workflow has
+no production equivalent, so those support files and tests remain. Shared
+controlled reviewer/session setup now lives in `test_experiment_fixtures.py`.
+TOML reviewer tests now live in `test_pyproject_reviewer.py`.
 
 ## Stage 2 capability comparison
 
@@ -148,6 +139,7 @@ capability for the removal candidates:
 | Codex adapter, bundled reviewer loading and structured result validation | `runners/codex.py`, `runners/skills.py`, `tests/test_codex_runner.py`, and `tests/test_codex_skills.py`. All seven `hacks/skills/*/SKILL.md` files are byte-identical to packaged resources. |
 | One review, multiple reviewer strategies, partial/failure accounting and saved sessions | `review_operation.py`, `orchestrate.py`, `review_session.py`, `cli.py`; `tests/test_orchestrate.py` and `tests/test_review_cli.py`. The experimental session JSON is not a supported compatibility format. |
 | TOML syntax reviewer | **No production equivalent. Retain** `pyproject_reviewer.py` and its focused tests. |
+| Standalone intent, selection, proposal and explicit source artifact workflow | **No production equivalent. Retain** the artifact modules and supporting tests used by selection/proposal and saved web experiments. |
 | Saved request/outcomes and source evidence | `ReviewSession` plus versioned `review_artifact.py`; `tests/test_review_artifact.py`. Production records request, per-run outcomes and bounded source excerpts in one artifact. |
 | Offline Markdown/HTML rendering and severity filtering | `report_view.py`, `markdown_report.py`, `html_report.py`, and `cli.py`; `tests/test_review_reports.py` and `tests/test_review_cli.py`. Raw result/session experiment formats are not compatibility contracts. |
 | Package-owned skill discovery | `runners/skills.py` and `tests/test_codex_skills.py`; experimental extra-root discovery is replaced by packaged resource resolution. |
@@ -155,12 +147,9 @@ capability for the removal candidates:
 | Standalone saved selection artifact consumed by proposal generation | **No production equivalent. Retain** selector, proposal consumer and tests. Production report filtering does not emit a reusable selection artifact or proposals. |
 | Standalone SDK examples | **No production command equivalent. Retain** the examples. A production review runner is not a replacement for direct SDK exploration. |
 
-`review_source.py` exposes the `ReviewedSource` digest-and-resolve capability
-used by `test_report_sources.py`; production report functions accept that
-resolver. Experimental sidecar source capture is replaced by capture embedded
-in the production session artifact. Preserve run-scoped source safety in the
-production artifact tests; do not keep the obsolete sidecar format as a
-compatibility promise.
+`review_source.py` exposes the production `ReviewedSource` digest-and-resolve
+capability. The retained proposal pipeline uses a separate experimental source
+sidecar, so that sidecar remains in `hacks/` with its focused tests.
 
 ## Evidence collected
 
@@ -174,6 +163,8 @@ compatibility promise.
   canonical tests listed above.
 - `cmp` for all seven reviewer skill pairs: all hack/package files identical.
 
-Stage 2 compared implementation and test coverage by inspection. Tests were
-not executed. Remaining cleanup includes extracting retained TOML tests and
-test fixtures from modules that also cover removed interfaces.
+Stage 2 compared implementation and test coverage by inspection. Stage 4
+extracted the TOML checks and controlled fixtures, removed the obsolete files,
+and retained supporting artifact modules for the unique proposal workflow.
+Both retained experiment tests and the production suite passed; see the
+retirement plan evidence.

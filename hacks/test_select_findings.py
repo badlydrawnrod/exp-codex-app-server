@@ -16,7 +16,7 @@ from exp_codex_app_server.review_session import SessionResult
 from review_artifact import capture_source, save_artifact
 from select_findings import build_selection, main
 import test_review_artifact
-from test_review_threads_json import ControlledReviewer
+from test_experiment_fixtures import ControlledReviewer
 
 
 class SelectFindingsTests(unittest.TestCase):
@@ -63,10 +63,9 @@ class SelectFindingsTests(unittest.TestCase):
         self.assertIn("recommendation", selection["items"][0]["finding"])
 
     def test_partial_coverage_zero_match_and_empty_success_are_explicit(self):
-        with patch("review_threads_json.logger.exception"):
-            partial = self.helper.make_artifact(self.helper.run_session(
-                ControlledReviewer(fail={("skeptic-review",)}), mode="separate"
-            ))
+        partial = self.helper.make_artifact(self.helper.run_session(
+            ControlledReviewer(fail={("skeptic-review",)}), mode="separate"
+        ))
         selection = build_selection(partial, ["info"])
         self.assertEqual(selection["coverage"]["status"], "partial")
         self.assertEqual([run["status"] for run in selection["coverage"]["runs"]],
@@ -74,10 +73,9 @@ class SelectFindingsTests(unittest.TestCase):
         self.assertEqual([run["findings_selected"] for run in selection["coverage"]["runs"]], [0, 0])
         self.assertEqual(selection["items"], [])
 
-        with patch("review_threads_json.logger.exception"):
-            failed = self.helper.make_artifact(self.helper.run_session(
-                ControlledReviewer(fail={("grug-review",), ("skeptic-review",)}), mode="separate"
-            ))
+        failed = self.helper.make_artifact(self.helper.run_session(
+            ControlledReviewer(fail={("grug-review",), ("skeptic-review",)}), mode="separate"
+        ))
         failed_selection = build_selection(failed, ["high"])
         self.assertEqual(failed_selection["coverage"]["status"], "failed")
         self.assertEqual([run["findings_available"] for run in failed_selection["coverage"]["runs"]], [0, 0])

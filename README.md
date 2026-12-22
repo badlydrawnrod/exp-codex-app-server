@@ -55,11 +55,11 @@ They are not supported production interfaces.
 
 [`hacks/pyproject_reviewer.py`](hacks/pyproject_reviewer.py) checks TOML
 syntax in a target's `pyproject.toml` without Codex. It produces a finding for
-invalid syntax and a valid empty result for valid TOML. Run it directly from
-the repository root:
+invalid syntax and a valid empty result for valid TOML. Its focused tests
+exercise both outcomes and rejected inputs:
 
 ```bash
-uv run --locked python hacks/pyproject_reviewer.py --help
+uv run --locked pytest hacks/test_pyproject_reviewer.py
 ```
 
 ### Direct SDK examples

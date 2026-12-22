@@ -76,22 +76,28 @@ not add or alter acceptance IDs in the CLI contract.
   experiments as in progress. The behaviour index, architecture, contributor
   guidance, Repo OS philosophy, plan guide and FastAPI history no longer
   describe retired commands as current interfaces.
-- [ ] Delete obsolete experiments and dependent material; repair links and
-  verify production independence.
+- [x] Delete obsolete experiments and dependent material; repair links and
+  verify production independence. Removed legacy review commands and renderers,
+  duplicate Codex/skill discovery code and skill copies, and obsolete tests.
+  Retained the unique web and selection/proposal workflows with their support.
+  The web app now uses the production Codex runner.
 - [ ] Close the plan using `plans/README.md`.
 
 ## Evidence
 
-Stages 1–3 complete against the current checkout on 2026-12-22. The user
+Stages 1–4 complete against the current checkout on 2026-12-22. The user
 clarified that any experiment without a production equivalent must be retained
 as in-progress work; the [experiment inventory](experiment-inventory.md)
 reflects that rule. It records all 46 files, repository references, production
 counterparts, dispositions and helper dependencies. Stage 3 changed
-documentation only. Tests were inspected but not run.
+documentation; stage 4 removed files and extracted the retained TOML tests and
+shared experiment fixtures. `uv run --locked pytest hacks/` passed (46 tests).
+`uv run --locked pytest tests/` passed (103 tests). A repository search found
+no current documentation or code references to removed command modules, and
+`git diff --check` passed.
 
 ## Next action
 
-Proceed with the stage 4 extractions and deletions. First extract the TOML
-reviewer tests and helper fixtures required by retained experiments from the
-mixed modules; then remove the obsolete interfaces and their dependent tests,
-assets and skill copies.
+Close the plan: compare the final inventory with every remaining file under
+`hacks/`, check current references and package independence, and record the
+final retained experiments and verification evidence.

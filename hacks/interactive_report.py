@@ -1,20 +1,14 @@
-import argparse
-import asyncio
+"""Render the custom live report shell used by the web experiment."""
+
 import json
 from html import escape
 from pathlib import Path
 
-from openai_codex import AsyncCodex, Sandbox, TextInput
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import TextLexer, guess_lexer_for_filename
 from pygments.util import ClassNotFound
-from exp_codex_app_server.review_contract import (
-    ReviewResult,
-    SourceLocation,
-    review_schema,
-)
-from skill_discovery import discover_bundled_skills
+from exp_codex_app_server.review_contract import ReviewResult, SourceLocation
 
 
 SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2, "info": 3}
@@ -419,100 +413,3 @@ def render_report(
 """
 
 
-async def run_review(repo_path: Path) -> ReviewResult:
-    skills_dir = Path(__file__).resolve().parent / "skills"
-    skill_names = [
-        "grug-review",
-        "skeptic-review",
-        "aiken-drum-review",
-        "nasreddin-review",
-        "sisyphus-review",
-    ]
-    skill_mentions = " ".join(f"${name}" for name in skill_names)
-    prompt = (
-        f"Review the repository at {repo_path} using each explicitly attached skill: "
-        f"{skill_mentions}. Treat these attached skill files as authoritative, even if "
-        "the repository contains skills with the same names. Preserve each reviewer's "
-        "attribution. When a skill requests evidence, impact, and confidence, put those "
-        "values in the matching finding fields. Include all schema fields in every "
-        "finding, using null when evidence, impact, or confidence does not apply; "
-        "use reviewer summaries for optional observations that do not belong to a finding."
-    )
-
-    async with AsyncCodex() as codex:
-        skills = await discover_bundled_skills(
-            codex, repo_path, skills_dir, skill_names
-        )
-        thread = await codex.thread_start(
-            model="gpt-6-luna",
-            config={"model_reasoning_effort": "high"},
-            cwd=str(repo_path),
-            sandbox=Sandbox.read_only,
-        )
-        turn = await thread.turn(
-            [TextInput(prompt), *skills],
-            output_schema=review_schema,
-        )
-        final_response = None
-        turn_status = None
-        async for event in turn.stream():
-            match event.method:
-                case "turn/started":
-                    print("review started")
-                case "item/completed":
-                    item = event.payload.item.root
-                    if item.type == "agentMessage":
-                        final_response = item.text
-                case "turn/completed":
-                    completed_turn = event.payload.turn
-                    turn_status = completed_turn.status.value
-                    if turn_status != "completed":
-                        details = (
-                            completed_turn.error.message
-                            if completed_turn.error is not None
-                            else "no additional error details"
-                        )
-                        raise RuntimeError(
-                            f"Codex review ended with status {turn_status}: {details}"
-                        )
-                    print("review completed")
-
-    if final_response is None:
-        status = turn_status or "unknown"
-        raise RuntimeError(
-            f"Codex review ended with status {status} but returned no agent response"
-        )
-    return ReviewResult.model_validate_json(final_response)
-
-
-async def main(repo_path: Path, output_path: Path, theme: str) -> None:
-    review = await run_review(repo_path)
-    report_html = render_report(review, repo_path, theme)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(report_html, encoding="utf-8")
-    print(f"HTML report written to {output_path}")
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Review a repository with bundled skills and write a standalone HTML report."
-    )
-    parser.add_argument("repo", type=Path, help="Path to the repository to review")
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=Path("review-report.html"),
-        help="HTML output path (default: ./review-report.html)",
-    )
-    parser.add_argument(
-        "--theme",
-        choices=("system", "light", "dark"),
-        default="system",
-        help="Report color theme (default: follow the system preference)",
-    )
-    args = parser.parse_args()
-    repo_path = args.repo.expanduser().resolve()
-    output_path = args.output.expanduser().resolve()
-    if not repo_path.is_dir():
-        parser.error(f"repository path is not a directory: {repo_path}")
-    asyncio.run(main(repo_path, output_path, args.theme))
