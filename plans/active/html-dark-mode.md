@@ -23,11 +23,13 @@ existing report content, navigation, filtering and escaping behaviour.
 1. Inspect the shared standalone renderer and its tests. Confirm that both CLI
    paths use this renderer and identify the Pygments rules that need theme-aware
    foreground and background colors.
-2. Add theme styles for System, Light and Dark. System follows the environment
-   through browser color-scheme support; if no preference is reported, retain
-   the browser's base appearance. Cover report surfaces, links, focus outlines,
-   severity badges, inline code and highlighted or plain source blocks. Keep
-   print output light.
+2. Add standalone-scoped theme styles for System, Light and Dark. System follows
+   the environment through browser color-scheme support; if no preference is
+   reported, retain the browser's base appearance. Cover report surfaces,
+   links, focus outlines, severity badges, inline code and highlighted or plain
+   source blocks. Keep print output light. The existing `_STYLE` and Pygments
+   CSS are also embedded by `render_html_fragments`; avoid changing the
+   experimental web fragment appearance while implementing standalone themes.
 3. Add a visible, accessible theme control to the standalone report and an
    embedded behavior that applies Light or Dark to the open document, resumes
    System tracking when selected and reports the active choice accessibly. Do
@@ -52,9 +54,18 @@ Owning spec: [HTML dark mode](../../docs/specs/html-dark-mode.md).
 
 ## Stages
 
-- [ ] Confirm the standalone renderer boundary and theme-related CSS. Check both
+- [x] Confirm the standalone renderer boundary and theme-related CSS. Check both
   CLI call paths and existing HTML tests; expected result is one shared
-  implementation point with no web-app changes.
+  implementation point with no web-app changes. Evidence: `cli._run` and
+  `cli._render_command` both reach `cli._render`, which calls `render_html`
+  for HTML. The renderer is in `src/exp_codex_app_server/html_report.py`.
+  Its `_STYLE` and `_PYGMENTS_STYLE` are also embedded by
+  `render_html_fragments`, used by `hacks/interactive_review_fastapi.py`; theme
+  CSS and controls therefore need standalone scoping. Existing canonical
+  coverage in `tests/test_review_reports.py` checks standalone escaping,
+  navigation, snippets, filtering and outcomes. `tests/test_review_cli.py`
+  checks invalid HTML render input but has no successful CLI HTML path test.
+  No tests were run in this inspection stage.
 - [ ] Implement theme styles and test the generated output for system light,
   system dark and no-preference cases, including syntax-highlighted and plain
   source, badges and print rules.
@@ -67,12 +78,13 @@ Owning spec: [HTML dark mode](../../docs/specs/html-dark-mode.md).
 
 ## Evidence
 
-No implementation or verification has been performed. Record each stage's
-files, command or browser scenario, result and any unverified acceptance IDs
-here as work proceeds.
+Stage 1 inspection is complete; no implementation tests have been run. Record
+each later stage's files, command or browser scenario, result and any
+unverified acceptance IDs here as work proceeds.
 
 ## Next action
 
-Start with the renderer boundary check in stage 1. The spec remains Proposed;
-the plan describes the work to do when implementation is authorized. Use the
-browser's base appearance when System mode has no supported color preference.
+Proceed to stage 2 by implementing theme styles at the standalone document
+boundary and preserving fragment styling. The spec remains Proposed; the plan
+describes the work to do when implementation is authorized. Use the browser's
+base appearance when System mode has no supported color preference.
