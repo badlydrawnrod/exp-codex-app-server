@@ -36,7 +36,7 @@ rule.
 1. [x] Resolve the discovery contract decisions and update the owning spec
    with accepted descriptions, JSON fields and ID semantics. Keep runner
    profiles and configuration selection separate.
-2. Add descriptive metadata to the registered definitions (or establish an
+2. [x] Add descriptive metadata to the registered definitions (or establish an
    equivalent single source in the existing registry) and expose deterministic
    reviewer and runner discovery data from those catalogs. Validate reviewer
    and runner compatibility in both directions, matching preflight behavior.
@@ -77,7 +77,7 @@ implementation evidence is collected.
 - [x] Accept the detailed discovery contract — reviewer identity, full
   reviewer JSON fields and description ownership are recorded in the spec;
   runner configuration remains deferred.
-- [ ] Expose registered metadata — use one registry source for capability and
+- [x] Expose registered metadata — use one registry source for capability and
   description data; verify bidirectional compatibility and stable discovery
   records with unit tests.
 - [ ] Implement discovery commands — cover DISC-01–05 and DISC-07–11 with
@@ -88,7 +88,8 @@ implementation evidence is collected.
 
 ## Evidence
 
-Contract stage evidence (implementation and acceptance checks have not run):
+Contract and metadata stages have completed. Discovery command acceptance
+checks remain unverified:
 
 - `src/exp_codex_app_server/cli.py` currently registers only `run` and
   `render`; `_catalogs()` is the shared source for execution definitions.
@@ -103,11 +104,13 @@ Contract stage evidence (implementation and acceptance checks have not run):
 - `docs/specs/review-discovery.md` now records accepted reviewer ID uniqueness,
   complete reviewer capability JSON, registered description ownership and
   deferred runner configuration/profile discovery.
+- `uv run --locked pytest tests/test_discovery.py tests/test_preflight.py` —
+  passed, 22 tests. Covers registered descriptions, stable discovery records,
+  sorted option metadata, catalog key checks and compatibility in both
+  directions, plus existing preflight behavior.
 
 ## Next action
 
-Proceed to expose discovery metadata from the shared registered definitions,
-then implement the CLI commands and acceptance checks. Add descriptions to
-reviewer, runner and option definitions as needed, using packaged reviewer
-metadata where practical. Runner configuration selection and recording stay
-out of scope.
+Implement the reviewer and runner discovery CLI commands and their command
+level acceptance checks. The metadata and stable record helpers are in place;
+runner configuration selection and recording stay out of scope.
