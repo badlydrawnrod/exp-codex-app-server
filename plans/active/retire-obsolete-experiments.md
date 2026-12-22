@@ -65,8 +65,11 @@ not add or alter acceptance IDs in the CLI contract.
 - [x] Inventory `hacks/` and trace repository references. See
   [experiment inventory](experiment-inventory.md); all 46 files have an
   initial disposition and repository references are recorded.
-- [ ] Confirm dispositions against current production behavior and open
+- [x] Confirm dispositions against current production behavior and open
   decisions; record any unresolved consequential decision before deletion.
+  The [inventory's stage 2 comparison](experiment-inventory.md#stage-2-capability-comparison)
+  found no open scope decision; it records test/helper extractions needed in
+  the deletion stage.
 - [ ] Update documentation and repository guidance to remove retired
   experiment usage and preserve production contracts.
 - [ ] Delete obsolete experiments and dependent material; repair links and
@@ -75,18 +78,16 @@ not add or alter acceptance IDs in the CLI contract.
 
 ## Evidence
 
-Stage 1 complete against the current checkout on 2026-12-22. The user clarified
-that any experiment without a production equivalent must be retained as
-in-progress work; the [experiment inventory](experiment-inventory.md) reflects
-that rule. It records all 46 files, initial
-dispositions, repository references, production counterparts and stage 2
-questions. No tests were run; this stage was read-only apart from the plan and
-inventory edits.
+Stages 1 and 2 complete against the current checkout on 2026-12-22. The user
+clarified that any experiment without a production equivalent must be retained
+as in-progress work; the [experiment inventory](experiment-inventory.md)
+reflects that rule. It records all 46 files, repository references, production
+counterparts, dispositions and helper dependencies. Tests were inspected but
+not run; these stages changed only plan documentation.
 
 ## Next action
 
-Compare each inventory recommendation with production behavior and tests,
-using equivalent capability as the removal gate. Keep experiments with no
-production equivalent, including the web app and selection/proposal pipeline;
-then check for unique behavior in tests and artifacts before preparing
-documentation or deletion changes.
+Update documentation to remove retired experiment interfaces while preserving
+the retained SDK examples, TOML reviewer, web app and selection/proposal
+pipeline. Before deleting mixed test modules, extract the TOML reviewer tests
+and helper fixtures required by retained experiments.

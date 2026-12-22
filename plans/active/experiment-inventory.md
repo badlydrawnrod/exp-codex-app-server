@@ -87,12 +87,12 @@ the old implementation.
 | `hacks/test_render_review.py` | Old report CLI and production report functions. | **Remove.** Old command is superseded; production report behavior is covered under `tests/test_review_reports.py`. |
 | `hacks/test_report_sources.py` | Trusted source resolution for production report functions. | **Remove.** Production source evidence/report behavior is covered by production report and artifact tests; retain no duplicate experiment fixture. |
 | `hacks/test_review_artifact.py` | Provisional artifact wrapper; imports `review_threads_json`, `intent_artifact`, and artifact fixtures. | **Remove.** Follows old artifact and command formats; production artifact has `tests/test_review_artifact.py`. |
-| `hacks/test_review_contract.py` | Round-trip fixture for production `ReviewResult`, imported by multiple hack tests. | **Remove.** Production contract tests own this coverage; old fixture can leave with its consumers. |
-| `hacks/test_review_json.py` | Old single-result command and Codex adapter; imported by operation tests for helpers. | **Remove.** Both command and adapter are superseded; production runner/CLI tests cover supported behavior. |
-| `hacks/test_review_operation.py` | Cancellation/activity operation behavior across old adapter, TOML reviewer and thread command. | **Decision.** Old adapter/command coverage is superseded, but TOML reviewer coverage has no production counterpart; stage 2 must preserve its relevant tests or split obsolete cases. |
-| `hacks/test_review_threads_json.py` | Old session command and output shape. | **Remove.** Superseded by production orchestration/CLI tests. |
+| `hacks/test_review_contract.py` | Round-trip fixture for production `ReviewResult`, imported by multiple hack tests, including retained proposal tests. | **Retain as a fixture source or extract fixtures before removal.** Its contract assertions duplicate `tests/test_review_contracts.py`, but retained experiments still import `EMPTY_REVIEW` and `TWO_LENS_REVIEW`. |
+| `hacks/test_review_json.py` | Old single-result command and Codex adapter; also contains TOML reviewer checks imported by operation tests. | **Retain and split in cleanup.** Remove old command/adapter cases, but preserve the TOML reviewer cases because production has no TOML reviewer. |
+| `hacks/test_review_operation.py` | Cancellation/activity behavior across old adapter, TOML reviewer and thread command. | **Retain and split in cleanup.** Keep cases for the unique TOML reviewer; production Codex cancellation/activity is covered by `tests/test_codex_runner.py` and `tests/test_orchestrate.py`. |
+| `hacks/test_review_threads_json.py` | Old session command and output shape; its `ControlledReviewer` helper is imported by retained selection tests. | **Remove command tests; move the helper first.** Production orchestration/CLI tests cover session execution; retained selection tests need the helper without importing this obsolete command test module. |
 | `hacks/test_select_findings.py` | Provisional selection artifact; imports artifact fixtures and report command. | **Retain.** Tests the non-production selection artifact used by proposal experiments. |
-| `hacks/test_session_reports.py` | Old session report shape and renderer. | **Remove.** Production session and report behavior are covered under `tests/`. |
+| `hacks/test_session_reports.py` | Old `SessionResult` report shape and renderer. | **Remove.** Production session/report behavior is covered by `tests/test_review_reports.py`; this file also depends on old renderer helpers. |
 | `hacks/test_source_artifact.py` | Provisional source artifact capture/resolve. | **Remove.** Production source evidence is covered by `tests/test_review_artifact.py` and report tests; verify any unique behavior first. |
 | `hacks/test_web_saved_review.py` | Saved and live pages in interactive app. | **Retain.** Tests saved/live behavior of the retained web experiment. |
 
@@ -119,8 +119,9 @@ the old implementation.
   retained, clarify its historical status.
 - `FASTAPI_DATASTAR_EXPERIMENT_PLAN.md` predates production architecture and
   contains references to files that no longer exist (`hacks/review_contract.py`,
-  `hacks/review_operation.py`). It needs a stage 2 decision: delete as stale
-  history or retain only after correcting/marking it historical.
+  `hacks/review_operation.py`). **Retain as historical context** for the web
+  experiment, which has no production equivalent; stage 3 should mark its
+  historical status and repair or remove obsolete links/references.
 
 ## Initial classification summary
 
@@ -129,8 +130,37 @@ the old implementation.
 - **Retain:** experiments without a production equivalent, including the
   direct SDK examples, TOML reviewer, interactive web app, selection/proposal
   pipeline and their supporting tests/assets.
-- **Decision:** mixed operation tests and any experiment where stage 2 has not
-  yet established whether production provides equivalent capability.
+- **Split before deletion:** `test_review_json.py` and
+  `test_review_operation.py` contain both superseded Codex-command tests and
+  tests for the retained TOML reviewer. `test_review_threads_json.py` and
+  `test_review_artifact.py` provide helpers imported by retained selection
+  tests; move those helpers before removing their obsolete command/artifact
+  tests. `test_review_contract.py` supplies fixtures to retained experiment
+  tests; extract those fixtures or keep the helper module.
+
+## Stage 2 capability comparison
+
+The following production surfaces and canonical tests establish equivalent
+capability for the removal candidates:
+
+| Experiment capability | Production equivalent and evidence |
+| --- | --- |
+| Codex adapter, bundled reviewer loading and structured result validation | `runners/codex.py`, `runners/skills.py`, `tests/test_codex_runner.py`, and `tests/test_codex_skills.py`. All seven `hacks/skills/*/SKILL.md` files are byte-identical to packaged resources. |
+| One review, multiple reviewer strategies, partial/failure accounting and saved sessions | `review_operation.py`, `orchestrate.py`, `review_session.py`, `cli.py`; `tests/test_orchestrate.py` and `tests/test_review_cli.py`. The experimental session JSON is not a supported compatibility format. |
+| TOML syntax reviewer | **No production equivalent. Retain** `pyproject_reviewer.py` and its focused tests. |
+| Saved request/outcomes and source evidence | `ReviewSession` plus versioned `review_artifact.py`; `tests/test_review_artifact.py`. Production records request, per-run outcomes and bounded source excerpts in one artifact. |
+| Offline Markdown/HTML rendering and severity filtering | `report_view.py`, `markdown_report.py`, `html_report.py`, and `cli.py`; `tests/test_review_reports.py` and `tests/test_review_cli.py`. Raw result/session experiment formats are not compatibility contracts. |
+| Package-owned skill discovery | `runners/skills.py` and `tests/test_codex_skills.py`; experimental extra-root discovery is replaced by packaged resource resolution. |
+| Interactive FastAPI/Datastar workflow, live navigation and disconnect/cancel lifecycle | **No production equivalent. Retain** app, tests, asset and license. |
+| Standalone saved selection artifact consumed by proposal generation | **No production equivalent. Retain** selector, proposal consumer and tests. Production report filtering does not emit a reusable selection artifact or proposals. |
+| Standalone SDK examples | **No production command equivalent. Retain** the examples. A production review runner is not a replacement for direct SDK exploration. |
+
+`review_source.py` exposes the `ReviewedSource` digest-and-resolve capability
+used by `test_report_sources.py`; production report functions accept that
+resolver. Experimental sidecar source capture is replaced by capture embedded
+in the production session artifact. Preserve run-scoped source safety in the
+production artifact tests; do not keep the obsolete sidecar format as a
+compatibility promise.
 
 ## Evidence collected
 
@@ -144,5 +174,6 @@ the old implementation.
   canonical tests listed above.
 - `cmp` for all seven reviewer skill pairs: all hack/package files identical.
 
-The inventory has not executed experimental or production tests. Stage 2 must
-validate removals against code/tests before the deletion stage.
+Stage 2 compared implementation and test coverage by inspection. Tests were
+not executed. Remaining cleanup includes extracting retained TOML tests and
+test fixtures from modules that also cover removed interfaces.
