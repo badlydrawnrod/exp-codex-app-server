@@ -55,6 +55,13 @@ pre {overflow:auto;background:#f3f5f4;color:#1c3035;padding:1rem;border-radius:6
      white-space:pre;overflow-wrap:normal;tab-size:4;font: .9rem/1.55 ui-monospace,monospace}
 pre.highlight {background:#f3f5f4;color:#1c3035}
 pre code {font:inherit}
+pre.source {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:1rem}
+pre.source .line-numbers {color:var(--muted-color,#71817e);text-align:right;
+                          border-right:1px solid var(--border-color,#ced9d6);
+                          padding-right:.8rem;user-select:none}
+pre.source .line-number {display:block}
+pre.source .line-number.cited {color:var(--text-color);font-weight:700}
+pre.source code {white-space:pre}
 p code {font:.9em ui-monospace,monospace;background:#edf1ef;color:#21433f;
         padding:.08em .25em;border-radius:3px;white-space:break-spaces}
 article a {display:inline-block;margin-top:1rem;font-size:.9rem}
@@ -73,6 +80,26 @@ _PYGMENTS_STYLE = HtmlFormatter().get_style_defs(".highlight")
 _DARK_PYGMENTS_STYLE = HtmlFormatter(style="monokai").get_style_defs(
     'body.standalone-report[data-theme="dark"] .highlight'
 )
+
+
+def _source_snippet(
+    excerpt: str, first_line: int, source: str, *,
+    cited_start: int | None = None, cited_end: int | None = None,
+    highlighted: bool = False,
+) -> str:
+    """Render source with a non-selectable gutter outside the code text."""
+    line_count = max(1, len(excerpt.splitlines()))
+    line_numbers = []
+    for offset in range(line_count):
+        line_number = first_line + offset
+        cited = cited_start is not None and cited_end is not None and cited_start <= line_number <= cited_end
+        class_name = "line-number cited" if cited else "line-number"
+        line_numbers.append(f'<span class="{class_name}">{line_number}</span>')
+    class_name = "source highlight" if highlighted else "source"
+    return (
+        f'<pre class="{class_name}"><span class="line-numbers" aria-hidden="true">'
+        f"{''.join(line_numbers)}</span><code>{source}</code></pre>"
+    )
 
 _STANDALONE_THEME_STYLE = """
 body.standalone-report {
@@ -222,9 +249,19 @@ def _location(location: SourceLocation, resolve: Resolver) -> str:
             try:
                 lexer = get_lexer_for_filename(location.path, stripnl=False, ensurenl=False)
             except ClassNotFound:
-                code = f"<pre><code>{escape(context.excerpt or '')}</code></pre>"
+                code = _source_snippet(
+                    context.excerpt or "", context.first_line or 1,
+                    escape(context.excerpt or ""),
+                    cited_start=location.start_line, cited_end=location.end_line,
+                )
             else:
-                code = f'<pre class="highlight">{highlight(context.excerpt or "", lexer, HtmlFormatter(nowrap=True))}</pre>'
+                excerpt = context.excerpt or ""
+                code = _source_snippet(
+                    excerpt, context.first_line or 1,
+                    highlight(excerpt, lexer, HtmlFormatter(nowrap=True)),
+                    cited_start=location.start_line, cited_end=location.end_line,
+                    highlighted=True,
+                )
         else:
             label = "Unavailable source context"
             if not context.identity_known:
@@ -239,7 +276,10 @@ def _location(location: SourceLocation, resolve: Resolver) -> str:
     result = resolve(location)
     snippet = ""
     if result.excerpt is not None:
-        snippet = f"<pre><code>{escape(result.excerpt)}</code></pre>"
+        snippet = _source_snippet(
+            result.excerpt, location.start_line or 1, escape(result.excerpt),
+            cited_start=location.start_line, cited_end=location.end_line,
+        )
     return (
         f'<div class="location"><code>{escape(location_label(location))}</code>'
         f"<small>{escape(result.label)}</small>{snippet}</div>"

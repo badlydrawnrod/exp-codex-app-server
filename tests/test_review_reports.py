@@ -165,9 +165,11 @@ def test_html_is_standalone_escaped_navigable_and_highlights_known_code(tmp_path
     interactive_html = render_html(make_session(tmp_path), interactive=True)
 
     assert html.startswith("<!doctype html>")
-    assert "<style>" in html and '<pre class="highlight">' in html
-    highlighted = html.split('<pre class="highlight">', 1)[1].split("</pre>", 1)[0]
+    assert "<style>" in html and '<pre class="source highlight">' in html
+    highlighted = html.split('<pre class="source highlight">', 1)[1].split("</pre>", 1)[0]
+    assert '<span class="line-numbers" aria-hidden="true"><span class="line-number cited">1</span><span class="line-number">2</span></span>' in highlighted
     assert "\n" in highlighted
+    assert "user-select:none" in html
     assert "href=\"#coverage\"" in html
     assert "href=\"#run-1\"" in html and "href=\"#finding-1\"" in html
     assert "href=\"#overview\"" in html
@@ -237,19 +239,24 @@ def test_html_keeps_source_and_inline_code_readable_and_escaped(tmp_path: Path) 
     class CodeBlockParser(HTMLParser):
         def __init__(self) -> None:
             super().__init__()
-            self.in_block = False
+            self.in_source = False
+            self.in_code = False
             self.source = ""
 
         def handle_starttag(self, tag: str, attrs: list) -> None:
             if tag == "pre":
-                self.in_block = True
+                self.in_source = "source" in dict(attrs).get("class", "").split()
+            elif tag == "code" and self.in_source:
+                self.in_code = True
 
         def handle_endtag(self, tag: str) -> None:
-            if tag == "pre":
-                self.in_block = False
+            if tag == "code":
+                self.in_code = False
+            elif tag == "pre":
+                self.in_source = False
 
         def handle_data(self, data: str) -> None:
-            if self.in_block:
+            if self.in_code:
                 self.source += data
 
     parser = CodeBlockParser()
@@ -258,6 +265,37 @@ def test_html_keeps_source_and_inline_code_readable_and_escaped(tmp_path: Path) 
     assert "pre.highlight {background:#f3f5f4;color:#1c3035}" in html
     assert "<code>value &lt; limit</code> and &lt;script&gt;." in html
     assert html.count("<script>") == 1
+
+
+def test_html_source_line_numbers_start_at_captured_context_bound(tmp_path: Path) -> None:
+    session = make_session(tmp_path)
+    run = session.runs[0]
+    finding = run.result.findings[0]
+    location = finding.locations[0].model_copy(update={
+        "start_line": 10,
+        "end_line": 15,
+        "context": finding.locations[0].context.model_copy(update={
+            "first_line": 7,
+            "last_line": 18,
+            "excerpt": "\n".join(f"line {line}" for line in range(7, 19)),
+        }),
+    })
+    finding = finding.model_copy(update={"locations": [location]})
+    run = run.model_copy(update={
+        "result": run.result.model_copy(update={"findings": [finding]}),
+    })
+    html = render_html(session.model_copy(update={"runs": (run,)}))
+
+    assert "lines 7–18" in html
+    assert '<span class="line-numbers" aria-hidden="true">' in html
+    assert '<span class="line-number">7</span><span class="line-number">8</span>' in html
+    assert '<span class="line-number">9</span><span class="line-number cited">10</span>' in html
+    assert '<span class="line-number cited">15</span><span class="line-number">16</span>' in html
+    assert '<span class="line-number">18</span></span><code>' in html
+    assert "user-select:none" in html
+    assert "pre.source .line-number.cited {color:var(--text-color);font-weight:700}" in html
+    assert "--muted-color:#536867" in html
+    assert "--muted-color:#adc1bd" in html
 
 
 def test_exact_filter_keeps_coverage_outcomes_and_original_counts(tmp_path: Path) -> None:
