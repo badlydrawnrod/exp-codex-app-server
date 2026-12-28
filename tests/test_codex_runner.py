@@ -9,16 +9,17 @@ import pytest
 from exp_codex_app_server.review_contract import (
     ResolvedScope,
     ResolvedSource,
+    RunnerOption,
     ScopeRequest,
 )
 from exp_codex_app_server.review_operation import RunnerReviewRequest
-from exp_codex_app_server.review_contract import RunnerOption
-from exp_codex_app_server.runners.codex import codex_settings, review_prompt
 from exp_codex_app_server.runners.codex import (
     CODEX_OUTPUT_SCHEMA,
     CodexReviewer,
     _turn_failure_detail,
+    codex_settings,
     register_packaged_skill_root,
+    review_prompt,
 )
 
 

@@ -3,7 +3,11 @@
 import pytest
 
 from exp_codex_app_server.discovery import reviewer_records, runner_records
-from exp_codex_app_server.preflight import string_option, unrestricted_reviewer, unrestricted_runner
+from exp_codex_app_server.preflight import (
+    string_option,
+    unrestricted_reviewer,
+    unrestricted_runner,
+)
 from exp_codex_app_server.runners.definitions import (
     CODEX_OPTION_DEFINITIONS,
     CODEX_REVIEWER_DEFINITIONS,

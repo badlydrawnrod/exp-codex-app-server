@@ -8,8 +8,8 @@ from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import TextLexer, guess_lexer_for_filename
 from pygments.util import ClassNotFound
-from exp_codex_app_server.review_contract import ReviewResult, SourceLocation
 
+from exp_codex_app_server.review_contract import ReviewResult, SourceLocation
 
 SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2, "info": 3}
 

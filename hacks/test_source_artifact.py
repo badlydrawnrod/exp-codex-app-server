@@ -9,10 +9,11 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 
-from exp_codex_app_server.review_contract import SourceLocation
-from exp_codex_app_server.review_session import SessionResult
 from source_artifact import SourceArtifact, capture_source, resolve_source
 from test_review_contract import TWO_LENS_REVIEW
+
+from exp_codex_app_server.review_contract import SourceLocation
+from exp_codex_app_server.review_session import SessionResult
 
 
 def make_session():
@@ -147,9 +148,10 @@ print(resolution.status, resolution.kind, resolution.excerpt, location_label(loc
                 )
 
     def test_reloaded_captures_resolve_both_report_formats(self):
+        from source_artifact import source_resolver_for_run
+
         from exp_codex_app_server.html_report import render_html
         from exp_codex_app_server.markdown_report import render_markdown
-        from source_artifact import source_resolver_for_run
 
         for keep in (False, True):
             for change in ("unchanged", "insert", "delete_working", "delete_snapshot"):

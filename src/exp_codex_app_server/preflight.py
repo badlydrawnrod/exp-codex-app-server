@@ -8,8 +8,8 @@ from pydantic import BaseModel, Field
 from .review_contract import (
     InputKind,
     ResolvedScope,
-    ReviewRequest,
     ReviewerDefinition,
+    ReviewRequest,
     RunnerDefinition,
     RunnerOption,
     ScopeKind,

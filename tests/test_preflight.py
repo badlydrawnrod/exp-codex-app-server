@@ -3,18 +3,18 @@
 import pytest
 
 from exp_codex_app_server.preflight import (
-    choice_option,
     PreflightError,
+    choice_option,
     non_empty_option,
     preflight_review,
+    string_option,
     unrestricted_reviewer,
     unrestricted_runner,
-    string_option,
 )
 from exp_codex_app_server.review_contract import (
     ResolvedScope,
-    ReviewRequest,
     ReviewerRequest,
+    ReviewRequest,
     RunnerOption,
     ScopeRequest,
     StrategyRequest,

@@ -1,7 +1,7 @@
 """Offline reports rendered from the same saved review session."""
 
-from pathlib import Path
 from html.parser import HTMLParser
+from pathlib import Path
 
 import pytest
 
@@ -12,20 +12,20 @@ from exp_codex_app_server.review_contract import (
     Finding,
     ResolvedScope,
     ResolvedSource,
-    RunnerOption,
+    ReviewerRequest,
     ReviewRequest,
     ReviewResult,
-    ReviewerRequest,
+    RunnerOption,
     ScopeRequest,
     SourceContext,
     SourceLocation,
     StrategyRequest,
 )
 from exp_codex_app_server.review_session import (
-    ReviewRunOutcome,
-    ReviewSession,
     ReviewerApplicability,
     ReviewerCoverage,
+    ReviewRunOutcome,
+    ReviewSession,
 )
 
 

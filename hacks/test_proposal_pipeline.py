@@ -2,20 +2,21 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from copy import deepcopy
+from pathlib import Path
+
+from intent_artifact import IntentRequest
+from review_artifact import ReviewArtifact, capture_source, save_artifact
+from test_review_contract import TWO_LENS_REVIEW
 
 from exp_codex_app_server.review_session import SessionResult
-from review_artifact import ReviewArtifact, capture_source, save_artifact
-from intent_artifact import IntentRequest
-from test_review_contract import TWO_LENS_REVIEW
 
 ROOT = Path(__file__).resolve().parents[1]
 SELECTOR = ROOT / "hacks" / "select_findings.py"

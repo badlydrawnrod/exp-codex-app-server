@@ -12,10 +12,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 from typing import Any
-
 
 SELECTION_FORMAT = "codex-review-selection/experimental-1"
 PROPOSAL_FORMAT = "codex-fix-proposals/experimental-1"

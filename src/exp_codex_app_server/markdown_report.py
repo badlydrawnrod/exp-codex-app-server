@@ -6,7 +6,12 @@ from html import escape
 from pygments.lexers import get_lexer_for_filename
 from pygments.util import ClassNotFound
 
-from .report_view import report_sections, report_title, session_details, validate_severity
+from .report_view import (
+    report_sections,
+    report_title,
+    session_details,
+    validate_severity,
+)
 from .review_contract import Finding, ReviewResult, Severity, SourceLocation
 from .review_session import ReviewSession, SessionResult
 from .review_source import Resolver, location_label, unverified

@@ -11,13 +11,12 @@ from pygments.util import ClassNotFound
 from .report_view import (
     report_sections,
     report_title,
-    session_details as get_session_details,
     validate_severity,
 )
+from .report_view import session_details as get_session_details
 from .review_contract import Finding, ReviewResult, Severity, SourceLocation
 from .review_session import ReviewSession, SessionResult
 from .review_source import Resolver, location_label, unverified
-
 
 _STYLE = """
 * {box-sizing:border-box}

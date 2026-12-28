@@ -1,6 +1,12 @@
 """Production capability declarations for the bundled Codex runner."""
 
-from ..preflight import choice_option, non_empty_option, string_option, unrestricted_reviewer, unrestricted_runner
+from ..preflight import (
+    choice_option,
+    non_empty_option,
+    string_option,
+    unrestricted_reviewer,
+    unrestricted_runner,
+)
 from ..review_contract import ReviewerDefinition, RunnerDefinition
 from .catalog import CODEX_REVIEWER_SKILLS, packaged_reviewer_description
 

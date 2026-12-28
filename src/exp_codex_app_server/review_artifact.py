@@ -6,10 +6,10 @@ import json
 import re
 import subprocess
 import tempfile
+from collections.abc import Iterator, Mapping
 from contextlib import ExitStack, contextmanager
 from hashlib import sha256
 from pathlib import Path
-from typing import Iterator, Mapping
 
 from pydantic import ValidationError
 

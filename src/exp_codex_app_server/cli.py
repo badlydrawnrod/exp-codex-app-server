@@ -7,8 +7,8 @@ import asyncio
 import json
 import sys
 import textwrap
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 from .html_report import render_html
 from .markdown_report import render_markdown
@@ -18,7 +18,13 @@ from .review_artifact import (
     dumps_session,
     loads_session,
 )
-from .review_contract import ReviewRequest, ReviewerRequest, RunnerOption, ScopeRequest, StrategyRequest
+from .review_contract import (
+    ReviewerRequest,
+    ReviewRequest,
+    RunnerOption,
+    ScopeRequest,
+    StrategyRequest,
+)
 from .review_session import ReviewSession
 from .scope_resolution import resolve_scope, resolve_target
 
@@ -283,8 +289,8 @@ def _runners_command(args: argparse.Namespace) -> str:
 
 
 async def _run(args: argparse.Namespace) -> tuple[str, int]:
-    from .providers.github import GitHubProvider
     from .orchestrate import orchestrate_session
+    from .providers.github import GitHubProvider
 
     request = _request(args)
     target = resolve_target(request.target)

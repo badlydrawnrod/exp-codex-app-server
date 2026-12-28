@@ -3,21 +3,25 @@
 import asyncio
 import subprocess
 import tempfile
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
 from uuid import uuid4
 
 from .preflight import PreflightPlan, RunnerGroup
-from .review_contract import ResolvedScope, ReviewRequest, ReviewResult
-from .review_operation import ActivityCallback, ReviewInterrupted, RunnerReviewRequest, Reviewer
+from .review_contract import ResolvedScope, ReviewRequest
+from .review_operation import (
+    ActivityCallback,
+    Reviewer,
+    ReviewInterrupted,
+    RunnerReviewRequest,
+)
 from .review_session import (
+    ReviewerApplicability,
+    ReviewerCoverage,
     ReviewRunOutcome,
     ReviewSession,
     SessionStatus,
-    ReviewerApplicability,
-    ReviewerCoverage,
 )
 
 ContextIdFactory = Callable[[], str]

@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from exp_codex_app_server.runners.catalog import CODEX_REVIEWERS as LENSES
 from exp_codex_app_server.runners.catalog import (
-    CODEX_REVIEWERS as LENSES,
     DEFAULT_CODEX_REVIEWERS as DEFAULT_LENSES,
 )
 from exp_codex_app_server.runners.skills import (
