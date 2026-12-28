@@ -185,6 +185,10 @@ def test_standalone_system_theme_css_is_scoped_from_shared_fragments(tmp_path: P
     assert '<body id="overview" class="standalone-report" data-theme="system">' in html
     assert "body.standalone-report {" in html
     assert "color-scheme: light" in html
+    assert "--page-background:Canvas" in html
+    assert "@media not (prefers-color-scheme: light) and not (prefers-color-scheme: dark)" in html
+    assert 'body.standalone-report[data-theme="system"] .highlight *' in html
+    assert "@media screen and (prefers-color-scheme: light)" in html
     assert "@media screen and (prefers-color-scheme: dark)" in html
     assert "@media print" in html
     assert "body.standalone-report pre," in html

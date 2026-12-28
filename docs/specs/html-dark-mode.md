@@ -1,6 +1,7 @@
 # HTML dark mode
 
-**Status: Proposed.** This spec covers the standalone reports produced by
+**Status: Accepted.** The developer approved this standalone report appearance
+contract. It covers the reports produced by
 `review run --format html` and `review render --format html`. Their appearance
 should follow the viewing environment's color preference automatically by
 default. When the environment does not express a preference, the report stays

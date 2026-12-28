@@ -76,17 +76,18 @@ _DARK_PYGMENTS_STYLE = HtmlFormatter(style="monokai").get_style_defs(
 
 _STANDALONE_THEME_STYLE = """
 body.standalone-report {
-  color-scheme: light;
-  --page-background:#f8f9f6;
-  --text-color:#1c3035;
-  --surface-background:white;
-  --border-color:#d5ded9;
-  --muted-color:#536867;
-  --link-color:#12675e;
-  --focus-color:#008b7a;
-  --code-background:#edf1ef;
-  --code-color:#21433f;
-  --source-background:#f3f5f4;
+  color-scheme: normal;
+  --page-background:Canvas;
+  --text-color:CanvasText;
+  --surface-background:Canvas;
+  --border-color:GrayText;
+  --muted-color:GrayText;
+  --link-color:LinkText;
+  --focus-color:Highlight;
+  --code-background:Canvas;
+  --code-color:CanvasText;
+  --source-background:Canvas;
+  --badge-background:ButtonFace;
   background:var(--page-background);
   color:var(--text-color);
 }
@@ -121,6 +122,23 @@ body.standalone-report .theme-control label {
   display:inline-flex;align-items:center;gap:.35rem;margin-right:.7rem
 }
 body.standalone-report .theme-control input {accent-color:var(--link-color)}
+"""
+
+_LIGHT_STANDALONE_THEME_STYLE = """
+body.standalone-report[data-theme="light"] {
+  color-scheme:light;
+  --page-background:#f8f9f6;
+  --text-color:#1c3035;
+  --surface-background:white;
+  --border-color:#d5ded9;
+  --muted-color:#536867;
+  --link-color:#12675e;
+  --focus-color:#008b7a;
+  --code-background:#edf1ef;
+  --code-color:#21433f;
+  --source-background:#f3f5f4;
+  --badge-background:#e8eef0;
+}
 """
 
 _DARK_STANDALONE_THEME_STYLE = """
@@ -167,11 +185,28 @@ def _standalone_theme_css() -> str:
     system_dark_pygments = _DARK_PYGMENTS_STYLE.replace(
         '[data-theme="dark"]', '[data-theme="system"]'
     )
+    system_light_style = _LIGHT_STANDALONE_THEME_STYLE.replace(
+        '[data-theme="light"]', '[data-theme="system"]'
+    )
+    print_light_style = _LIGHT_STANDALONE_THEME_STYLE.replace(
+        'body.standalone-report[data-theme="light"]', 'body.standalone-report'
+    )
     return "\n".join((
         _STANDALONE_THEME_STYLE,
-        "@media screen {\n" + _DARK_STANDALONE_THEME_STYLE + _DARK_PYGMENTS_STYLE + "\n}",
+        "@media screen {\n"
+        + _LIGHT_STANDALONE_THEME_STYLE
+        + _DARK_STANDALONE_THEME_STYLE
+        + _DARK_PYGMENTS_STYLE
+        + "\n}",
+        "@media screen and (prefers-color-scheme: light) {\n"
+        + system_light_style
+        + _PYGMENTS_STYLE
+        + "\n}",
+        "@media not (prefers-color-scheme: light) and not (prefers-color-scheme: dark) {\n"
+        'body.standalone-report[data-theme="system"] .highlight * {color:inherit!important;background:transparent!important}\n}',
         "@media screen and (prefers-color-scheme: dark) {\n"
         + system_dark_style + system_dark_pygments + "\n}",
+        "@media print {\n" + print_light_style + "\n}",
     ))
 
 
