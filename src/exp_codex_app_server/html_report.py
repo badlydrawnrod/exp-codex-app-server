@@ -23,8 +23,8 @@ _STYLE = """
 * {box-sizing:border-box}
 body {margin:0;background:#f8f9f6;color:#1c3035;font:16px/1.55 system-ui,sans-serif;
       overflow-wrap:anywhere;border-top:5px solid #12675e}
-.layout {max-width:1120px;margin:auto;padding:4vw;display:grid;
-         grid-template-columns:minmax(14rem,1fr) minmax(0,2.7fr);gap:4vw}
+.layout {width:100%;max-width:96rem;margin:auto;padding:clamp(1rem,3vw,3rem);display:grid;
+         grid-template-columns:minmax(12rem,16rem) minmax(0,1fr);gap:clamp(1.5rem,3vw,3rem)}
 nav {align-self:start;position:sticky;top:2rem;max-height:90vh;overflow:auto}
 a {color:#12675e;text-underline-offset:.22em}
 a:focus-visible {outline:3px solid #008b7a}

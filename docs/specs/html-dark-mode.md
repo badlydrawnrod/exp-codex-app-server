@@ -1,4 +1,4 @@
-# HTML dark mode
+# Standalone HTML appearance
 
 **Status: Accepted.** The developer approved this standalone report appearance
 contract. It covers the reports produced by
@@ -12,6 +12,12 @@ the report does not save that choice for later documents. Choosing System
 resumes tracking the viewing environment. The interactive web application is
 outside this spec's scope.
 
+The standalone report layout uses the available viewport width up to a
+generous maximum. Navigation stays compact while the review content receives
+the remaining width. Narrow viewports stack navigation above the review.
+Layout responds to available width, rather than requiring a particular screen
+aspect ratio.
+
 | ID | Situation | Observable behaviour |
 | --- | --- | --- |
 | HTML-001 | A standalone report is opened in System mode with a light or dark viewing-environment preference. | The report uses the matching light or dark appearance. |
@@ -21,3 +27,4 @@ outside this spec's scope.
 | HTML-005 | The reader chooses System, or the report is opened in System mode and the environment preference changes. | The report follows the current environment preference immediately; if none is expressed, it uses the browser's default appearance. |
 | HTML-006 | A standalone report uses dark appearance. | The page, navigation, report cards, text, links, inline code, source blocks and syntax-highlighted source use a coordinated dark appearance with readable foreground/background contrast. Severity badges remain distinguishable and their labels readable. |
 | HTML-007 | A standalone report is printed. | The report uses a light, paper-readable appearance regardless of the selected screen theme. |
+| HTML-008 | A standalone report is opened on a wide or narrow viewport, including 16:9, 16:10 or 3:2 screens. | The report uses available width up to a generous maximum, gives most horizontal space to review content, and stacks navigation above content when columns no longer fit. |

@@ -184,6 +184,9 @@ def test_standalone_system_theme_css_is_scoped_from_shared_fragments(tmp_path: P
 
     assert '<body id="overview" class="standalone-report" data-theme="system">' in html
     assert "body.standalone-report {" in html
+    assert ".layout {width:100%;max-width:96rem" in html
+    assert "grid-template-columns:minmax(12rem,16rem) minmax(0,1fr)" in html
+    assert "@media(max-width:760px)" in html
     assert "color-scheme: light" in html
     assert "--page-background:Canvas" in html
     assert "@media not (prefers-color-scheme: light) and not (prefers-color-scheme: dark)" in html

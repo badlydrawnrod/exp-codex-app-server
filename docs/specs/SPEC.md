@@ -33,7 +33,7 @@ commands, formats and tests are experimental and do not define production
 contracts. The installed CLI contract above remains authoritative for
 production behavior.
 
-For proposed standalone report appearance behavior, see the
-[HTML dark mode spec](html-dark-mode.md). Follow the
+For standalone report appearance behavior, see the
+[HTML appearance spec](html-dark-mode.md). Follow the
 [specification rules](../engineering.md#specifications) when recording new
 lasting contracts.
