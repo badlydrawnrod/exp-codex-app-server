@@ -82,7 +82,15 @@ def runner_records(
                 "strategies": sorted(runner.strategies),
                 "default_strategy": runner.default_strategy,
                 "options": [
-                    {"name": option.name, "description": option.description}
+                    {
+                        "name": option.name,
+                        "description": option.description,
+                        "value_type": option.value_type,
+                        "value_description": option.value_description,
+                        "choices": sorted(option.choices),
+                        "default": option.default,
+                        "repeatable": option.repeatable,
+                    }
                     for option in sorted(runner_options.values(), key=lambda item: item.name)
                 ],
             }

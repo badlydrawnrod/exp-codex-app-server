@@ -210,7 +210,11 @@ unselected runner, unknown options and invalid values before starting runs.
 For example, Codex guidance is supplied as
 `--option codex:guidance="Focus on public API risks"`; a clang-tidy check
 selection can be supplied as `--option clang-tidy:checks="bugprone-*"`.
+Codex model and effort can be selected with `--option codex:model=MODEL` and
+`--option codex:effort=EFFORT`.
 Runner option names and values are interpreted by the named runner.
+Discover registered option names, value constraints and defaults with
+`review runners show RUNNER` (see the [review discovery contract](review-discovery.md)).
 
 The session records the target and requested scope, including paths, branch
 or PR selector, plus the resolved base/head refs or PR identity when

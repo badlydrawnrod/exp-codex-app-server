@@ -301,12 +301,11 @@ def test_runner_list_and_detail_json_have_documented_shapes(tmp_path, monkeypatc
     assert runner["scope_kinds"] == sorted(runner["scope_kinds"])
     assert runner["input_kinds"] == sorted(runner["input_kinds"])
     assert runner["strategies"] == sorted(runner["strategies"])
-    assert runner["options"] == [
-        {
-            "name": "guidance",
-            "description": "Additional instructions supplied to the Codex runner.",
-        }
-    ]
+    options = {item["name"]: item for item in runner["options"]}
+    assert options["effort"]["choices"] == ["high", "low", "medium", "minimal", "xhigh"]
+    assert options["effort"]["default"] == "high"
+    assert options["model"]["default"] == "gpt-6-luna"
+    assert options["guidance"]["repeatable"] is True
     assert detail.err == ""
 
 
@@ -319,6 +318,7 @@ def test_runner_detail_text_names_absent_default_strategy(monkeypatch, capsys):
     assert cli.main(["runners", "show", "fixture"]) == 0
     captured = capsys.readouterr()
     assert "Default strategy: (none)" in captured.out
+    assert "Option syntax: --option [RUNNER:]NAME=VALUE" in captured.out
     assert "Options:\n  (none)" in captured.out
     assert captured.err == ""
 

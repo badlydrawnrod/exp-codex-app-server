@@ -212,11 +212,23 @@ def _runner_text(record: dict[str, object]) -> str:
         f"Input kinds: {', '.join(record['input_kinds']) or '(none)'}",
         f"Strategies: {', '.join(record['strategies']) or '(none)'}",
         f"Default strategy: {record['default_strategy'] or '(none)'}",
+        "Option syntax: --option [RUNNER:]NAME=VALUE",
+        "Unqualified options apply to every selected runner; qualified options apply only to that runner.",
         "Options:",
     ]
     options = record["options"]
     if options:
-        lines.extend(f"  {option['name']} — {option['description']}" for option in options)
+        for option in options:
+            constraints = option["value_description"]
+            if option["choices"]:
+                constraints += f" Choices: {', '.join(option['choices'])}."
+            default = option["default"] if option["default"] is not None else "(none)"
+            repeatable = "yes" if option["repeatable"] else "no"
+            lines.append(
+                f"  {option['name']} — {option['description']} "
+                f"Type: {option['value_type']}. Values: {constraints} "
+                f"Default: {default}. Repeatable: {repeatable}."
+            )
     else:
         lines.append("  (none)")
     return "\n".join(lines) + "\n"

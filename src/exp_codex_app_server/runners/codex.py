@@ -13,6 +13,7 @@ from openai_codex.generated.v2_all import MessagePhase, SkillsExtraRootsSetRespo
 from openai_codex.models import Notification
 
 from .catalog import CODEX_REVIEWER_SKILLS
+from .definitions import CODEX_DEFAULT_EFFORT, CODEX_DEFAULT_MODEL
 from .skills import packaged_skill_directory, packaged_skill_inputs
 from ..review_contract import ReviewResult
 from ..review_operation import (
@@ -24,6 +25,13 @@ from ..review_operation import (
 logger = logging.getLogger(__name__)
 CANCEL_TIMEOUT_SECONDS = 2
 TraceCallback = Callable[[dict[str, object]], Awaitable[None]]
+def codex_settings(request: RunnerReviewRequest) -> tuple[str, str]:
+    """Resolve model and effort options using the registered runner defaults."""
+    options = {option.name: option.value for option in request.options}
+    return (
+        options.get("model", CODEX_DEFAULT_MODEL),
+        options.get("effort", CODEX_DEFAULT_EFFORT),
+    )
 
 
 def codex_output_schema() -> dict[str, object]:
@@ -105,6 +113,7 @@ class CodexReviewer:
         if unknown:
             raise ValueError(f"Unknown bundled reviewers: {', '.join(sorted(unknown))}")
         skill_names = [skill_for_reviewer[name] for name in canonical_reviewers]
+        model, effort = codex_settings(request)
         await on_activity("Discovering the selected bundled reviewers")
         with packaged_skill_directory() as skills_dir:
             skills = packaged_skill_inputs(skills_dir, skill_names)
@@ -112,8 +121,8 @@ class CodexReviewer:
                 await register_packaged_skill_root(codex, skills_dir)
                 await on_activity("Starting a read-only Codex review")
                 thread = await codex.thread_start(
-                    model="gpt-6-luna",
-                    config={"model_reasoning_effort": "high"},
+                    model=model,
+                    config={"model_reasoning_effort": effort},
                     cwd=str(request.repo_path),
                     sandbox=Sandbox.read_only,
                 )

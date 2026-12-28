@@ -4,7 +4,9 @@
 
 The [review discovery contract](review-discovery.md) defines accepted offline
 listings of registered reviewers and runners, including runner capabilities.
-Runner configuration and profile discovery remain deferred.
+Runner option discovery includes each runner's accepted option metadata so
+people and programs can find its CLI controls. Runner configuration and profile
+discovery remain deferred.
 
 ## Review CLI
 

@@ -3,6 +3,7 @@
 import pytest
 
 from exp_codex_app_server.preflight import (
+    choice_option,
     PreflightError,
     non_empty_option,
     preflight_review,
@@ -218,6 +219,24 @@ def test_rejects_invalid_runner_option_value_before_execution() -> None:
             runners=runners,
             default_runner="codex",
             options={"codex": {"required": non_empty_option("required")}},
+        )
+
+
+def test_rejects_unknown_choice_and_duplicate_non_repeatable_option() -> None:
+    reviewers, runners = definitions()
+    options = {"codex": {"effort": choice_option("effort", ("low", "high"))}}
+    with pytest.raises(PreflightError, match="must be one of: high, low"):
+        preflight_review(
+            codex_request(options=(RunnerOption(name="effort", value="maximum"),)),
+            resolved(), reviewers=reviewers, runners=runners, default_runner="codex", options=options,
+        )
+    with pytest.raises(PreflightError, match="may be supplied only once"):
+        preflight_review(
+            codex_request(options=(
+                RunnerOption(name="effort", value="low"),
+                RunnerOption(name="effort", value="high"),
+            )),
+            resolved(), reviewers=reviewers, runners=runners, default_runner="codex", options=options,
         )
 
 
