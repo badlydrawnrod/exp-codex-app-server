@@ -318,9 +318,19 @@ def test_runner_detail_text_names_absent_default_strategy(monkeypatch, capsys):
     assert cli.main(["runners", "show", "fixture"]) == 0
     captured = capsys.readouterr()
     assert "Default strategy: (none)" in captured.out
-    assert "Option syntax: --option [RUNNER:]NAME=VALUE" in captured.out
-    assert "Options:\n  (none)" in captured.out
+    assert "Use --option [RUNNER:]NAME=VALUE." in captured.out
+    assert "Options\n-------\n" in captured.out
+    assert "  (none)" in captured.out
     assert captured.err == ""
+
+
+def test_runner_detail_text_separates_and_wraps_option_metadata(capsys):
+    assert cli.main(["runners", "show", "codex"]) == 0
+    output = capsys.readouterr().out
+    assert "Options\n-------" in output
+    assert "  effort (string; one of: high, low, medium, minimal, xhigh; default: high; repeatable: no)" in output
+    assert "    Reasoning effort for the Codex review; accepted levels depend on the model." in output
+    assert "  model (string; A non-empty string.; default: gpt-6-luna; repeatable: no)" in output
 
 
 def test_unknown_runner_detail_has_no_stdout(capsys):

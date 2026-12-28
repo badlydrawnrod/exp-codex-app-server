@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import json
 import sys
+import textwrap
 from pathlib import Path
 from typing import Sequence
 
@@ -204,31 +205,56 @@ def _reviewers_command(args: argparse.Namespace) -> str:
 
 
 def _runner_text(record: dict[str, object]) -> str:
+    def wrapped(label: str, value: str) -> list[str]:
+        prefix = f"{label}: "
+        return textwrap.wrap(
+            prefix + value,
+            width=88,
+            subsequent_indent=" " * len(prefix),
+            break_long_words=False,
+            break_on_hyphens=False,
+        ) or [prefix]
+
     lines = [
         f"Runner: {record['id']}",
-        f"Description: {record['description']}",
-        f"Reviewers: {', '.join(record['reviewers']) or '(none)'}",
-        f"Scope kinds: {', '.join(record['scope_kinds']) or '(none)'}",
-        f"Input kinds: {', '.join(record['input_kinds']) or '(none)'}",
-        f"Strategies: {', '.join(record['strategies']) or '(none)'}",
-        f"Default strategy: {record['default_strategy'] or '(none)'}",
-        "Option syntax: --option [RUNNER:]NAME=VALUE",
-        "Unqualified options apply to every selected runner; qualified options apply only to that runner.",
-        "Options:",
     ]
+    for label, value in (
+        ("Description", str(record["description"])),
+        ("Reviewers", ", ".join(record["reviewers"]) or "(none)"),
+        ("Scope kinds", ", ".join(record["scope_kinds"]) or "(none)"),
+        ("Input kinds", ", ".join(record["input_kinds"]) or "(none)"),
+        ("Strategies", ", ".join(record["strategies"]) or "(none)"),
+        ("Default strategy", record["default_strategy"] or "(none)"),
+    ):
+        lines.extend(wrapped(label, str(value)))
+    lines.extend(
+        [
+            "",
+            "Options",
+            "-------",
+            "Use --option [RUNNER:]NAME=VALUE. Unqualified options apply to every selected",
+            "runner; qualified options apply only to the named runner.",
+        ]
+    )
     options = record["options"]
     if options:
         for option in options:
-            constraints = option["value_description"]
+            constraints = str(option["value_description"])
             if option["choices"]:
-                constraints += f" Choices: {', '.join(option['choices'])}."
+                constraints = f"one of: {', '.join(option['choices'])}"
             default = option["default"] if option["default"] is not None else "(none)"
-            repeatable = "yes" if option["repeatable"] else "no"
             lines.append(
-                f"  {option['name']} — {option['description']} "
-                f"Type: {option['value_type']}. Values: {constraints} "
-                f"Default: {default}. Repeatable: {repeatable}."
+                f"\n  {option['name']} ({option['value_type']}; {constraints}; "
+                f"default: {default}; repeatable: {'yes' if option['repeatable'] else 'no'})"
             )
+            lines.extend(textwrap.wrap(
+                str(option["description"]),
+                width=84,
+                initial_indent="    ",
+                subsequent_indent="    ",
+                break_long_words=False,
+                break_on_hyphens=False,
+            ))
     else:
         lines.append("  (none)")
     return "\n".join(lines) + "\n"
