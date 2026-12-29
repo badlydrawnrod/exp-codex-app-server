@@ -462,7 +462,7 @@ types.
 | ID | Given / when | Then |
 | --- | --- | --- |
 | CLI-01 | Run without a format, or select Markdown or HTML | Write only the selected format to stdout, defaulting to JSON. Send progress and diagnostics to stderr. Report formats do not also write JSON. |
-| CLI-02 | Request a severity filter with JSON output | Reject the invocation. JSON output without a filter contains the full session. |
+| CLI-02 | Request a severity filter with JSON output (explicit or default) | Reject the invocation before starting a runner and suggest Markdown or HTML. JSON output without a filter contains the full session. |
 | CLI-03 | A run completes, or records a partial or failed session | Return 0 for completion and 1 for partial or failed sessions. Emit the selected format in either case. No applicable reviewers alone does not cause failure. |
 | CLI-04 | The invocation is invalid or fails before a review can be recorded | Return nonzero, write a diagnostic to stderr and emit no result. |
 | CLI-05 | Render unreadable input or an invalid artifact | Return nonzero with a diagnostic on stderr and no report. Rendering a valid artifact, including a partial or failed session, returns 0. |
@@ -471,6 +471,8 @@ types.
 | CLI-08 | Run multiple reviews concurrently with stderr connected to an interactive terminal | Display a fixed dashboard with one row per run, each run's current state and a finished-run count that includes failed runs. Use restrained status colour unless `NO_COLOR` is present. Update it in place without appending progress lines while work is active. Leave a readable final dashboard ending with a newline. |
 | CLI-09 | Run with stderr redirected or piped | Emit plain start and per-run completion or failure milestones. Emit no ANSI escape sequences, carriage-return redraws or periodic heartbeat lines. |
 | CLI-10 | Progress is displayed by `run` in any format | Keep all progress on stderr. Write only the selected JSON, Markdown or HTML result to stdout, and exclude progress display data from the session artifact. |
+| CLI-11 | Ask for `review --help` or `review run --help` | Top-level help shows how to list reviewers and run a first review. Run help explains the target, default scope and format, and how to discover runner settings. Both work offline. |
+| CLI-12 | Run against a valid scope with an unknown reviewer ID | Name the unknown ID and direct the caller to `review reviewers` on stderr. Do not start a runner or emit a result. |
 
 ### Installed distribution
 

@@ -8,7 +8,11 @@ from ..preflight import (
     unrestricted_runner,
 )
 from ..review_contract import ReviewerDefinition, RunnerDefinition
-from .catalog import CODEX_REVIEWER_SKILLS, packaged_reviewer_description
+from .catalog import (
+    CODEX_REVIEWER_ENTRIES,
+    CODEX_REVIEWER_SKILLS,
+    packaged_reviewer_description,
+)
 
 CODEX_RUNNER_ID = "codex"
 CODEX_DEFAULT_RUNNER = CODEX_RUNNER_ID
@@ -21,6 +25,7 @@ CODEX_REVIEWER_DEFINITIONS: dict[str, ReviewerDefinition] = {
         reviewer_id,
         frozenset({CODEX_RUNNER_ID}),
         description=packaged_reviewer_description(skill_name),
+        summary=CODEX_REVIEWER_ENTRIES[skill_name][1],
     )
     for reviewer_id, skill_name in CODEX_REVIEWER_SKILLS.items()
 }

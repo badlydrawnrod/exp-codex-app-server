@@ -136,6 +136,7 @@ class ReviewerDefinition(ReviewModel):
     input_kinds: frozenset[InputKind]
     compatible_runners: frozenset[str] = Field(min_length=1)
     required_runner: str | None = None
+    summary: str | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def validate_required_runner(self) -> Self:

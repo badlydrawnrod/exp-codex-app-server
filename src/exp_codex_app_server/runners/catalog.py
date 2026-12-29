@@ -2,15 +2,18 @@
 
 from importlib.resources import files
 
-CODEX_REVIEWERS: dict[str, str] = {
-    "grug-review": "Grug",
-    "skeptic-review": "Skeptic",
-    "aiken-drum-review": "Aiken Drum",
-    "nasreddin-review": "Nasreddin",
-    "sisyphus-review": "Sisyphus",
-    "productionization-review": "Productionization",
-    "emerging-patterns-review": "Emerging Patterns",
+# Skill name → display name and short discovery summary.
+CODEX_REVIEWER_ENTRIES: dict[str, tuple[str, str]] = {
+    "grug-review": ("Grug", "Spot overengineering and maintenance risks"),
+    "skeptic-review": ("Skeptic", "Flag weak assumptions and plausible failure cases"),
+    "aiken-drum-review": ("Aiken Drum", "Find stale files, unused dependencies, and other cruft"),
+    "nasreddin-review": ("Nasreddin", "Challenge the premise of a proposal"),
+    "sisyphus-review": ("Sisyphus", "Find duplication worth consolidating"),
+    "productionization-review": ("Productionization", "Find experiments worth turning into supported tools"),
+    "emerging-patterns-review": ("Emerging Patterns", "Find shared ideas across experiments"),
 }
+
+CODEX_REVIEWERS = {skill: name for skill, (name, _) in CODEX_REVIEWER_ENTRIES.items()}
 
 DEFAULT_CODEX_REVIEWERS: list[str] = [
     "grug-review",

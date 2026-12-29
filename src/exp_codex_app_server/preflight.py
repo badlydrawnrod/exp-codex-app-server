@@ -21,6 +21,10 @@ class PreflightError(ValueError):
     """The request cannot be executed as selected."""
 
 
+class UnknownReviewerError(PreflightError):
+    """The requested reviewer is not registered."""
+
+
 @dataclass(frozen=True)
 class RunnerOptionDefinition:
     """One supported runner option, its validation, and discovery metadata."""
@@ -103,7 +107,7 @@ def preflight_review(
     for index, selector in enumerate(request.reviewers):
         definition = reviewers.get(selector.reviewer)
         if definition is None:
-            raise PreflightError(f"Unknown reviewer: {selector.reviewer}")
+            raise UnknownReviewerError(f"Unknown reviewer: {selector.reviewer}")
         if definition.id != selector.reviewer:
             raise PreflightError(f"Reviewer catalog key disagrees with definition: {selector.reviewer}")
         qualified = selector.runner
@@ -235,6 +239,7 @@ def unrestricted_reviewer(
     *,
     description: str | None = None,
     required_runner: str | None = None,
+    summary: str | None = None,
 ) -> ReviewerDefinition:
     """Convenience declaration for a reviewer supporting every CLI scope."""
     return ReviewerDefinition(
@@ -246,6 +251,7 @@ def unrestricted_reviewer(
         input_kinds=frozenset({"repository", "paths", "diff"}),
         compatible_runners=compatible_runners,
         required_runner=required_runner,
+        summary=summary,
     )
 
 

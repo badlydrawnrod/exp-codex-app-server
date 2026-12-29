@@ -1,7 +1,7 @@
 # exp-codex-app-server
 
 The installed `review` command runs read-only reviews and renders saved
-sessions. Production code lives in `src/exp_codex_app_server/`. Experiments
+sessions. [Run your first review](#review-a-repository). Production code lives in `src/exp_codex_app_server/`. Experiments
 without a production equivalent remain in `hacks/`; they are in progress and
 their interfaces may change.
 
@@ -35,28 +35,43 @@ contributor guidance, start with [AGENTS.md](AGENTS.md).
 ## Review a repository
 
 The installed `review` command can target any local Git checkout, including
-one outside this project. From a checkout of this project, install the
-package and run it with `uv`; `uvx` can also launch the packaged command
-ephemerally:
+one outside this project. Start with this complete workflow from the project
+checkout. Listing reviewers and rendering saved files need no Codex credentials.
+Running a review uses the bundled Codex runtime and requires Codex authentication
+set up. Save the artifact outside the target checkout so it won't be part of
+what you review.
 
 ```bash
-uv run --locked review run /path/to/repository --reviewer grug --format markdown
-uvx --from . review run /path/to/repository --reviewer grug
-uvx --from exp-codex-app-server review run /path/to/repository --reviewer grug
-review render review.json --format html
+# Discover available reviewers; this needs no target, credentials, or runner.
+uv run --locked review reviewers
+
+# Replace the target path with the repository to inspect, then save its session.
+uv run --locked review run /path/to/repository --reviewer grug > review.json
+
+# Render the saved artifact without invoking Codex or accessing the target.
+uv run --locked review render review.json --format markdown
 ```
 
+To discover registered runners and inspect their capabilities/options, use
+`uv run --locked review runners` and
+`uv run --locked review runners show codex`. Discovery is offline; it does not
+probe runtime availability. See the [review discovery contract](docs/specs/review-discovery.md).
+
+Alternatives: `run` writes JSON by default; use `--format markdown` or
+`--format html` to write that report instead of JSON. Render HTML with
+`uv run --locked review render review.json --format html`. To read an artifact
+from stdin, use `uv run --locked review render - --format markdown`. You can
+also launch the packaged command ephemerally with `uvx --from . review ...`
+from this source checkout or `uvx --from exp-codex-app-server review ...`.
 When running from this source checkout, `uvx --from .` tracks changes to
 production Python files and bundled skill resources when refreshing its local
 tool environment.
 
-`run` writes JSON by default. Select `markdown` or `html` to write that report
-instead. Progress and diagnostics go to stderr. Save JSON to render it later;
-`review render - --format markdown` reads an artifact from stdin. A completed
-review exits 0, while a partial or failed review emits its full selected
-output and exits 1. Invalid requests and artifacts emit a stderr diagnostic
-without a report. See the [accepted CLI contract](docs/specs/cli.md) for
-scope, strategy, option and exit behavior.
+Progress and diagnostics go to stderr. A completed review exits 0, while a
+partial or failed review emits its full selected output and exits 1. Invalid
+requests and artifacts emit a stderr diagnostic without a report. See the
+[accepted CLI contract](docs/specs/cli.md) for scope, strategy, option and
+exit behavior.
 
 ## Experiments in progress
 

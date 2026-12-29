@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .html_report import render_html
 from .markdown_report import render_markdown
+from .preflight import UnknownReviewerError
 from .progress_display import ProgressDisplay
 from .review_artifact import (
     ReviewArtifactError,
@@ -20,6 +21,7 @@ from .review_artifact import (
     loads_session,
 )
 from .review_contract import (
+    ReviewerDefinition,
     ReviewerRequest,
     ReviewRequest,
     RunnerOption,
@@ -31,39 +33,87 @@ from .scope_resolution import resolve_scope, resolve_target
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="review", description="Run and render repository reviews")
+    parser = argparse.ArgumentParser(
+        prog="review",
+        description="Run and render repository reviews",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Get started:\n"
+            "  review reviewers\n"
+            "  review run . --reviewer grug --format markdown\n"
+            "\n"
+            "Listing reviewers works offline. Running a review requires Codex credentials.\n"
+            "Use '.' for the current checkout. Omit scope flags to review the\n"
+            "whole checkout, or add --changes to review local changes."
+        ),
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     run = commands.add_parser(
         "run",
         help="run reviewers against a repository",
+        description="Review the whole target checkout unless a scope option is given.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
-            "Find reviewer IDs with 'review reviewers'. List runners with "
-            "'review runners'; inspect one with 'review runners show ID'."
+            "Examples:\n"
+            "  review run . --reviewer grug --changes --format markdown\n"
+            "  review run /path/to/repository --reviewer grug > review.json\n"
+            "  review render review.json --format html > review.html\n"
+            "\n"
+            "Find reviewer IDs with 'review reviewers'. List runners with\n"
+            "'review runners'; inspect one with 'review runners show ID'\n"
+            "(for example, 'review runners show codex')."
         ),
     )
-    run.add_argument("target", help="repository to review; resolved from the current directory")
-    run.add_argument("--reviewer", action="append", required=True, metavar="REVIEWER")
-    run.add_argument("--runner")
-    run.add_argument("--strategy", action="append", default=[], metavar="RUNNER:STRATEGY")
-    run.add_argument("--option", action="append", default=[], metavar="[RUNNER:]NAME=VALUE")
-    run.add_argument("--path", action="append", default=[])
-    run.add_argument("--changes", action="store_true", help="include current working-tree changes")
-    run.add_argument("--branch", action="store_true", help="review commits since the merge base with the default branch")
-    run.add_argument("--base", help="override the branch base, or select the base for an explicit comparison")
-    run.add_argument("--head", help="head ref for an explicit comparison with --base")
-    run.add_argument("--pr", type=int)
-    run.add_argument("--format", choices=("json", "markdown", "html"), default="json")
-    run.add_argument("--severity", choices=("info", "low", "medium", "high"))
+    run.add_argument("target", help="repository to review; use '.' for the current checkout")
+    run.add_argument(
+        "--reviewer", action="append", required=True, metavar="[RUNNER:]ID",
+        help="reviewer ID from 'review reviewers'; repeat to select multiple reviewers",
+    )
+    scope = run.add_argument_group("scope")
+    scope.add_argument("--path", action="append", default=[], help="limit findings to a path relative to the target; repeat to include more paths")
+    scope.add_argument("--changes", action="store_true", help="review staged, unstaged and relevant untracked changes; combine with --branch to also include branch commits")
+    scope.add_argument("--branch", action="store_true", help="review commits since the merge base with the default branch")
+    scope.add_argument("--base", help="override the base for --branch; otherwise requires --head")
+    scope.add_argument("--head", help="head ref for an explicit comparison; requires --base")
+    scope.add_argument("--pr", type=int, help="review a GitHub pull request by number (requires authenticated gh and a GitHub origin)")
+
+    output = run.add_argument_group("output")
+    output.add_argument(
+        "--format", choices=("json", "markdown", "html"), default="json",
+        help="stdout format (default: json, a session you can render later)",
+    )
+    severity_help = "show only findings of this exact severity"
+    output.add_argument(
+        "--severity", choices=("info", "low", "medium", "high"),
+        help=f"{severity_help}; requires Markdown or HTML",
+    )
+
+    runner = run.add_argument_group("runner settings")
+    runner.add_argument("--runner", help="run all selected reviewers with this runner (bundled default: codex)")
+    runner.add_argument("--strategy", action="append", default=[], metavar="RUNNER:STRATEGY", help="choose how a runner groups its reviewers; repeat for different runners")
+    runner.add_argument("--option", action="append", default=[], metavar="[RUNNER:]NAME=VALUE", help="set a runner-specific option; repeat to pass more options")
 
     render = commands.add_parser("render", help="render a saved JSON review session")
     render.add_argument("input", help="JSON artifact path, or - to read stdin")
-    render.add_argument("--format", choices=("markdown", "html"), required=True)
-    render.add_argument("--severity", choices=("info", "low", "medium", "high"))
+    render.add_argument("--format", choices=("markdown", "html"), required=True, help="report format written to stdout")
+    render.add_argument("--severity", choices=("info", "low", "medium", "high"), help=severity_help)
 
-    reviewers = commands.add_parser("reviewers", help="list registered reviewers")
+    reviewers = commands.add_parser(
+        "reviewers",
+        help="list registered reviewers",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=(
+            "Find reviewer IDs without a checkout or Codex credentials.\n"
+            "\n"
+            "Examples:\n"
+            "  review reviewers\n"
+            "  review reviewers --runner codex\n"
+            "  review reviewers --format json"
+        ),
+    )
     reviewers.add_argument("--runner", metavar="ID", help="show reviewers compatible with this runner")
-    reviewers.add_argument("--format", choices=("text", "json"), default="text")
+    reviewers.add_argument("--format", choices=("text", "json"), default="text", help="output format (default: text)")
 
     runners = commands.add_parser(
         "runners",
@@ -189,8 +239,49 @@ def _discovery_catalogs():
     )
 
 
+def _reviewers_text(
+    reviewers: Sequence[ReviewerDefinition], default_runner: str
+) -> str:
+    if not reviewers:
+        return "No reviewers registered.\n"
+
+    shared = reviewers[0].compatible_runners
+    if any(reviewer.compatible_runners != shared for reviewer in reviewers):
+        shared = frozenset()
+    heading = "Available reviewers"
+    if len(shared) == 1:
+        heading += f" (all run with {next(iter(shared))})"
+    elif shared:
+        heading += f" (shared runners: {', '.join(sorted(shared))})"
+    lines = [heading, ""]
+    id_width = max(len(reviewer.id) for reviewer in reviewers)
+    for reviewer in reviewers:
+        prefix = f"  {reviewer.id:<{id_width}}  "
+        detail = reviewer.summary or reviewer.description
+        if not shared:
+            detail += f" [runners: {', '.join(sorted(reviewer.compatible_runners))}]"
+        if reviewer.required_runner:
+            detail += f" [requires: {reviewer.required_runner}]"
+        lines.extend(textwrap.wrap(
+            detail,
+            width=88,
+            initial_indent=prefix,
+            subsequent_indent=" " * len(prefix),
+            break_long_words=False,
+            break_on_hyphens=False,
+        ))
+
+    example = next((item for item in reviewers if item.id == "grug"), reviewers[0])
+    selector = example.id
+    if not example.required_runner and default_runner not in example.compatible_runners:
+        selector = f"{min(example.compatible_runners)}:{selector}"
+    lines.extend(["", f"Use a reviewer ID: review run . --reviewer {selector} --format markdown"])
+    return "\n".join(lines) + "\n"
+
+
 def _reviewers_command(args: argparse.Namespace) -> str:
     from .discovery import reviewer_records
+    from .runners.definitions import CODEX_DEFAULT_RUNNER
 
     reviewers, runners, _options = _discovery_catalogs()
     if args.runner is not None and args.runner not in runners:
@@ -202,13 +293,9 @@ def _reviewers_command(args: argparse.Namespace) -> str:
         )
     if args.format == "json":
         return json.dumps({"version": 1, "reviewers": records}, indent=2) + "\n"
-    if not records:
-        return "No reviewers registered.\n"
-    lines = ["Reviewers:"]
-    for record in records:
-        lines.append(f"{record['id']} — {record['description']}")
-        lines.append(f"  Runners: {', '.join(record['compatible_runners'])}")
-    return "\n".join(lines) + "\n"
+    return _reviewers_text(
+        tuple(reviewers[record["id"]] for record in records), CODEX_DEFAULT_RUNNER
+    )
 
 
 def _runner_text(record: dict[str, object]) -> str:
@@ -348,8 +435,6 @@ def _planned_run_count(plan) -> int:
 
 def _render(session: ReviewSession, output_format: str, severity: str | None) -> str:
     if output_format == "json":
-        if severity is not None:
-            raise ValueError("--severity cannot be used with JSON output")
         return dumps_session(session)
     if output_format == "markdown":
         return render_markdown(session, severity=severity)
@@ -371,7 +456,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "run":
             if args.format == "json" and args.severity is not None:
-                raise ValueError("--severity cannot be used with JSON output")
+                raise ValueError(
+                    "--severity cannot be used with JSON output. "
+                    "Use --format markdown or --format html."
+                )
             output, status = asyncio.run(_run(args))
         elif args.command == "render":
             output = _render_command(args)
@@ -384,6 +472,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             status = 0
     except KeyboardInterrupt:
         return 130
+    except UnknownReviewerError as exc:
+        print(f"review: {exc}. See 'review reviewers' for valid IDs.", file=sys.stderr)
+        return 2
     except (OSError, ValueError, ReviewArtifactError, RuntimeError) as exc:
         print(f"review: {exc}", file=sys.stderr)
         return 2

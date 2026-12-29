@@ -105,12 +105,30 @@ def test_partial_run_emits_session_and_returns_one(tmp_path, monkeypatch, capsys
     )
 
 
-def test_invalid_invocation_has_diagnostic_and_no_result(tmp_path, capsys):
-    status = cli.main(["run", str(tmp_path), "--reviewer", "grug", "--severity", "high"])
+@pytest.mark.parametrize("format_flags", [[], ["--format", "json"]])
+def test_severity_with_json_suggests_report_formats(tmp_path, monkeypatch, capsys, format_flags):
+    monkeypatch.setattr(cli, "_run", lambda _: pytest.fail("invalid options reached run"))
+    status = cli.main([
+        "run", str(tmp_path), "--reviewer", "grug", "--severity", "high", *format_flags,
+    ])
     captured = capsys.readouterr()
-    assert status != 0
+    assert status == 2
     assert captured.out == ""
     assert "cannot be used with JSON" in captured.err
+    assert "--format markdown or --format html" in captured.err
+
+
+def test_unknown_reviewer_points_to_discovery(tmp_path, monkeypatch, capsys):
+    target = _repository(tmp_path / "target")
+    monkeypatch.setattr(cli, "_runner_implementations", lambda: pytest.fail("runner loaded"))
+
+    status = cli.main(["run", str(target), "--reviewer", "typo"])
+    captured = capsys.readouterr()
+
+    assert status == 2
+    assert captured.out == ""
+    assert "Unknown reviewer: typo" in captured.err
+    assert "review reviewers" in captured.err
 
 
 def test_render_partial_artifact_from_file_succeeds(tmp_path, monkeypatch, capsys):
@@ -201,9 +219,11 @@ def test_reviewers_lists_registered_definitions_outside_a_repository(tmp_path, m
     captured = capsys.readouterr()
 
     assert status == 0
-    assert "Reviewers:" in captured.out
-    assert "grug — Review the requested scope" in captured.out
-    assert "Runners: codex" in captured.out
+    assert "Available reviewers (all run with codex)" in captured.out
+    assert "[runners:" not in captured.out
+    assert "grug" in captured.out
+    assert "Spot overengineering and maintenance risks" in captured.out
+    assert "Use a reviewer ID: review run . --reviewer grug --format markdown" in captured.out
     assert captured.err == ""
 
 
@@ -217,7 +237,12 @@ def test_reviewer_json_is_versioned_and_stably_sorted(capsys):
     assert [item["id"] for item in payload["reviewers"]] == sorted(
         item["id"] for item in payload["reviewers"]
     )
-    assert set(payload["reviewers"][0]) == {
+    grug = next(item for item in payload["reviewers"] if item["id"] == "grug")
+    assert grug["description"] == (
+        "Review the requested scope for unnecessary complexity, overengineering, "
+        "and maintainability risks. Use when asked for a Grug review."
+    )
+    assert set(grug) == {
         "id",
         "description",
         "compatible_runners",
@@ -233,7 +258,7 @@ def test_reviewer_filter_returns_only_compatible_entries_and_empty_succeeds(
 ):
     assert cli.main(["reviewers", "--runner", "codex"]) == 0
     filtered = capsys.readouterr()
-    assert "grug —" in filtered.out
+    assert "Spot overengineering and maintenance risks" in filtered.out
     assert filtered.err == ""
 
     monkeypatch.setattr(
@@ -265,6 +290,13 @@ def test_reviewer_is_listed_once_with_all_runners_and_required_runner(monkeypatc
     assert payload["reviewers"][0]["compatible_runners"] == ["codex", "other"]
     assert payload["reviewers"][0]["required_runner"] == "codex"
     assert captured.err == ""
+
+    assert cli.main(["reviewers"]) == 0
+    text = capsys.readouterr()
+    assert "Available reviewers (shared runners: codex, other)" in text.out
+    assert "[runners:" not in text.out
+    assert "Review using grug. [requires: codex]" in text.out
+    assert text.err == ""
 
 
 def test_unknown_runner_and_format_fail_without_discovery_output(capsys):
@@ -352,19 +384,60 @@ def test_unknown_runner_detail_has_no_stdout(capsys):
 @pytest.mark.parametrize(
     ("arguments", "expected"),
     [
-        (["run", "--help"], "review reviewers"),
-        (["run", "--help"], "review runners show ID"),
-        (["runners", "--help"], "review runners show ID"),
+        (["--help"], ("review reviewers", "review run . --reviewer grug --format markdown")),
+        (["run", "--help"], (
+            "whole target checkout", "default: json", "runner settings",
+            "review reviewers", "review runners show codex", "exact severity",
+        )),
+        (["runners", "--help"], ("review runners show ID",)),
     ],
 )
-def test_discovery_commands_are_referenced_in_help(arguments, expected, capsys):
+def test_help_points_to_first_review_and_discovery(arguments, expected, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_runner_implementations", lambda: pytest.fail("runner loaded"))
     with pytest.raises(SystemExit) as exc_info:
         cli.main(arguments)
     captured = capsys.readouterr()
 
     assert exc_info.value.code == 0
-    assert expected in captured.out
+    for text in expected:
+        assert text in " ".join(captured.out.split())
     assert captured.err == ""
+
+
+def test_reviewers_help_explains_offline_discovery_and_examples_precede_options(capsys):
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(["reviewers", "--help"])
+    output = capsys.readouterr().out
+    assert exc_info.value.code == 0
+    assert "without a checkout or Codex credentials" in output
+    examples = output.index("Examples:")
+    options = output.index("options:")
+    assert examples < options
+    assert "review reviewers --runner codex" in output
+    assert "review reviewers --format json" in output
+
+
+def test_heterogeneous_reviewer_runner_sets_are_shown_per_row(monkeypatch, capsys):
+    reviewers = {
+        "codex-only": unrestricted_reviewer("codex-only", frozenset({"codex"})),
+        "other-only": unrestricted_reviewer("other-only", frozenset({"other"})),
+    }
+    runners = {
+        "codex": unrestricted_runner("codex", frozenset({"codex-only"})),
+        "other": unrestricted_runner("other", frozenset({"other-only"})),
+    }
+    monkeypatch.setattr(cli, "_discovery_catalogs", lambda: (reviewers, runners, {}))
+    assert cli.main(["reviewers"]) == 0
+    output = capsys.readouterr().out
+    assert "[runners: codex]" in output
+    assert "[runners: other]" in output
+    assert output.startswith("Available reviewers\n")
+
+    assert cli.main(["reviewers", "--runner", "other"]) == 0
+    filtered = capsys.readouterr()
+    assert "codex-only" not in filtered.out
+    assert "--reviewer other:other-only" in filtered.out
+    assert filtered.err == ""
 
 
 def test_target_skill_with_registered_name_does_not_affect_discovery(tmp_path, monkeypatch, capsys):

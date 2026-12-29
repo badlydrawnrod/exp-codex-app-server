@@ -42,10 +42,14 @@ review reviewers --format json
 review run --help
 ```
 
-The default listing shows each registered reviewer ID, compatible runners and
-a concise description. Include reviewers outside the default review set.
-`--runner` selects reviewers compatible with that runner. Help points to
-`review reviewers` and stays compact.
+The default text listing shows each registered reviewer ID and a short summary
+from its definition (or its description if no summary is registered). Include
+reviewers outside the default review set. When every listed reviewer has the
+same nonempty runner set, show that set once in the heading; otherwise show
+compatibility per reviewer. Show any required runner on the relevant row.
+End a nonempty listing with an example of using a listed reviewer ID.
+`--runner` selects reviewers compatible with that runner. `review reviewers
+--help` explains offline discovery and shows examples before the flags.
 
 JSON output contains a version and a list of reviewer records. Each record
 contains `id`, `description`, `compatible_runners`, `required_runner`,
@@ -149,6 +153,8 @@ no discovery output to stdout.
 | DISC-13 | A runner option is accepted by execution preflight | The runner detail text and JSON include that option and its registered value metadata. |
 | DISC-14 | Request runner detail JSON with options having finite and open-ended values, defaults and repeatability differences | Emit all documented metadata with stable ordering; use an empty `choices` list for non-enumerated values and null for no default. |
 | DISC-15 | A Codex runner detail is requested | Show `model` as a non-empty string with its default, and `effort` with its default and supported declared choices. Do not claim a model-specific effort or model ID is available at runtime. |
+| DISC-16 | List reviewers in text with shared or differing runner sets | Show the shared nonempty runner set once if all sets match; otherwise preserve each reviewer's compatibility on its row. Show any required runner and give an invocation example for a listed ID. Keep JSON descriptions and fields unchanged. |
+| DISC-17 | Inspect `review reviewers --help` | Explain offline reviewer discovery and show command examples before the flag reference. |
 
 ## Deferred decisions
 
