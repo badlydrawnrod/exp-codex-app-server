@@ -210,7 +210,11 @@ unselected runner, unknown options and invalid values before starting runs.
 For example, Codex guidance is supplied as
 `--option codex:guidance="Focus on public API risks"`; a clang-tidy check
 selection can be supplied as `--option clang-tidy:checks="bugprone-*"`.
+Codex model and effort can be selected with `--option codex:model=MODEL` and
+`--option codex:effort=EFFORT`.
 Runner option names and values are interpreted by the named runner.
+Discover registered option names, value constraints and defaults with
+`review runners show RUNNER` (see the [review discovery contract](review-discovery.md)).
 
 The session records the target and requested scope, including paths, branch
 or PR selector, plus the resolved base/head refs or PR identity when
@@ -393,6 +397,7 @@ types.
 | ART-03 | The exact bytes read by the runner are unknown or working files change during review | Mark the relationship to reviewed bytes as unknown unless established. Context may be captured from the unambiguous source for that side. Do not claim an exact match without evidence. |
 | ART-04 | The location source is ambiguous, unavailable or unreadable, or cited lines cannot be obtained | Preserve the location and mark context unavailable. Never substitute working-tree content for an unavailable base or other source. Mark unknown identity explicitly. |
 | ART-05 | A finding path is absolute, has a drive or UNC prefix, backslash, empty, `.` or `..` component, or resolves outside the target through a symlink | Do not read it for an excerpt. An in-target symlink may be read if it resolves to a regular, readable file. Missing or non-regular files yield no excerpt. |
+| ART-06 | A run result names a reviewer outside that run, or a run outcome disagrees with reviewer coverage | Reject a saved session whose summaries or finding attributions name reviewers outside their run, whose run reviewer or runner does not match requested reviewer coverage, or whose coverage status disagrees with its outcome. During `run`, record an invalid runner result as a failed outcome and continue other runs. Empty finding attribution remains valid for a joint run. |
 | REP-01 | Render a saved artifact after removing or changing the source checkout, with no runner available | Render from the artifact alone. Do not invoke a runner or access source paths. File and stdin inputs produce the same report for the same artifact. |
 | REP-02 | Render the same session directly with `run` and offline with `render` | Produce deterministic output for each format using the same captured context, coverage and attribution. Label excerpts as captured source context. Show location and source status without code when unavailable. |
 | REP-03 | A Markdown excerpt contains backtick runs | Use a fence longer than any backtick run in the excerpt so its content stays inside the code block. |

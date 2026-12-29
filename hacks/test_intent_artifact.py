@@ -8,9 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from exp_codex_app_server.review_session import SessionResult
 from intent_artifact import IntentArtifact, IntentRequest, load_artifact, save_artifact
 
+from exp_codex_app_server.review_session import SessionResult
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = "/absent/original/checkout"

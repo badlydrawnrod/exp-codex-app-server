@@ -6,9 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
-from exp_codex_app_server.review_session import SessionResult
 from intent_artifact import IntentRequest
 from review_artifact import (
     ReviewArtifact,
@@ -17,8 +15,13 @@ from review_artifact import (
     resolve_source,
     save_artifact,
 )
-from test_experiment_fixtures import ControlledReviewer, controlled_session, numbered_source
+from test_experiment_fixtures import (
+    ControlledReviewer,
+    controlled_session,
+    numbered_source,
+)
 
+from exp_codex_app_server.review_session import SessionResult
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = "/absent/original/checkout"

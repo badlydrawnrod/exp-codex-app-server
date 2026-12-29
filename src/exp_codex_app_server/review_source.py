@@ -78,7 +78,7 @@ class ReviewedSource:
         *,
         kind: SourceKind,
         keep_excerpt: bool = False,
-    ) -> "ReviewedSource":
+    ) -> ReviewedSource:
         """Use an independent snapshot for pinned source and a working file otherwise."""
         content = path.read_bytes()
         return cls(

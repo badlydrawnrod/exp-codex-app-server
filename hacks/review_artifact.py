@@ -13,17 +13,15 @@ from pathlib import Path
 from typing import Literal
 from uuid import UUID, uuid4
 
+from intent_artifact import IntentArtifact, IntentRequest
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from source_artifact import SourceArtifact
+from source_artifact import capture_source as _capture_source
+from source_artifact import resolve_source as _resolve_source
 
 from exp_codex_app_server.review_contract import SourceLocation
 from exp_codex_app_server.review_session import SessionResult
 from exp_codex_app_server.review_source import Resolution
-from intent_artifact import IntentArtifact, IntentRequest
-from source_artifact import (
-    SourceArtifact,
-    capture_source as _capture_source,
-    resolve_source as _resolve_source,
-)
 
 
 class ReviewArtifact(BaseModel):
@@ -38,7 +36,7 @@ class ReviewArtifact(BaseModel):
     source_session_id: UUID | None = None
 
     @model_validator(mode="after")
-    def check_source_identity(self) -> "ReviewArtifact":
+    def check_source_identity(self) -> ReviewArtifact:
         if self.sources.captures and self.source_session_id != self.session_id:
             raise ValueError("source captures must be bound to this review session identity")
         if not self.sources.captures and self.source_session_id not in (None, self.session_id):
@@ -52,7 +50,7 @@ class ReviewArtifact(BaseModel):
         session: SessionResult,
         request: IntentRequest,
         reviewer: str,
-    ) -> "ReviewArtifact":
+    ) -> ReviewArtifact:
         """Create an identified wrapper around one completed or partial run."""
         return cls(intent=IntentArtifact(request=request, reviewer=reviewer, session=session))
 
@@ -60,7 +58,7 @@ class ReviewArtifact(BaseModel):
         return self.model_dump_json(indent=2)
 
     @classmethod
-    def from_json(cls, data: str | bytes) -> "ReviewArtifact":
+    def from_json(cls, data: str | bytes) -> ReviewArtifact:
         return cls.model_validate_json(data)
 
 

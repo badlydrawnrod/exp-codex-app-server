@@ -6,8 +6,9 @@ import argparse
 import asyncio
 import json
 import sys
+import textwrap
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 from .html_report import render_html
 from .markdown_report import render_markdown
@@ -17,7 +18,13 @@ from .review_artifact import (
     dumps_session,
     loads_session,
 )
-from .review_contract import ReviewRequest, ReviewerRequest, RunnerOption, ScopeRequest, StrategyRequest
+from .review_contract import (
+    ReviewerRequest,
+    ReviewRequest,
+    RunnerOption,
+    ScopeRequest,
+    StrategyRequest,
+)
 from .review_session import ReviewSession
 from .scope_resolution import resolve_scope, resolve_target
 
@@ -204,19 +211,56 @@ def _reviewers_command(args: argparse.Namespace) -> str:
 
 
 def _runner_text(record: dict[str, object]) -> str:
+    def wrapped(label: str, value: str) -> list[str]:
+        prefix = f"{label}: "
+        return textwrap.wrap(
+            prefix + value,
+            width=88,
+            subsequent_indent=" " * len(prefix),
+            break_long_words=False,
+            break_on_hyphens=False,
+        ) or [prefix]
+
     lines = [
         f"Runner: {record['id']}",
-        f"Description: {record['description']}",
-        f"Reviewers: {', '.join(record['reviewers']) or '(none)'}",
-        f"Scope kinds: {', '.join(record['scope_kinds']) or '(none)'}",
-        f"Input kinds: {', '.join(record['input_kinds']) or '(none)'}",
-        f"Strategies: {', '.join(record['strategies']) or '(none)'}",
-        f"Default strategy: {record['default_strategy'] or '(none)'}",
-        "Options:",
     ]
+    for label, value in (
+        ("Description", str(record["description"])),
+        ("Reviewers", ", ".join(record["reviewers"]) or "(none)"),
+        ("Scope kinds", ", ".join(record["scope_kinds"]) or "(none)"),
+        ("Input kinds", ", ".join(record["input_kinds"]) or "(none)"),
+        ("Strategies", ", ".join(record["strategies"]) or "(none)"),
+        ("Default strategy", record["default_strategy"] or "(none)"),
+    ):
+        lines.extend(wrapped(label, str(value)))
+    lines.extend(
+        [
+            "",
+            "Options",
+            "-------",
+            "Use --option [RUNNER:]NAME=VALUE. Unqualified options apply to every selected",
+            "runner; qualified options apply only to the named runner.",
+        ]
+    )
     options = record["options"]
     if options:
-        lines.extend(f"  {option['name']} — {option['description']}" for option in options)
+        for option in options:
+            constraints = str(option["value_description"])
+            if option["choices"]:
+                constraints = f"one of: {', '.join(option['choices'])}"
+            default = option["default"] if option["default"] is not None else "(none)"
+            lines.append(
+                f"\n  {option['name']} ({option['value_type']}; {constraints}; "
+                f"default: {default}; repeatable: {'yes' if option['repeatable'] else 'no'})"
+            )
+            lines.extend(textwrap.wrap(
+                str(option["description"]),
+                width=84,
+                initial_indent="    ",
+                subsequent_indent="    ",
+                break_long_words=False,
+                break_on_hyphens=False,
+            ))
     else:
         lines.append("  (none)")
     return "\n".join(lines) + "\n"
@@ -245,8 +289,8 @@ def _runners_command(args: argparse.Namespace) -> str:
 
 
 async def _run(args: argparse.Namespace) -> tuple[str, int]:
-    from .providers.github import GitHubProvider
     from .orchestrate import orchestrate_session
+    from .providers.github import GitHubProvider
 
     request = _request(args)
     target = resolve_target(request.target)

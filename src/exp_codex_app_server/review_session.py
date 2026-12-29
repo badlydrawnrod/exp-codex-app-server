@@ -49,6 +49,8 @@ class ReviewRunOutcome(ReviewModel):
 
     @model_validator(mode="after")
     def validate_outcome(self) -> Self:
+        if len(set(self.reviewers)) != len(self.reviewers):
+            raise ValueError("A run cannot list a reviewer more than once")
         if self.status == "completed" and (
             self.result is None or self.error is not None
         ):
@@ -57,6 +59,22 @@ class ReviewRunOutcome(ReviewModel):
             self.result is not None or not self.error
         ):
             raise ValueError("A failed run requires an error and no result")
+        if self.result is not None:
+            reviewers = set(self.reviewers)
+            attributed = {
+                summary.reviewer for summary in self.result.reviewer_summaries
+            }
+            attributed.update(
+                reviewer
+                for finding in self.result.findings
+                for reviewer in finding.reviewers
+            )
+            unexpected = sorted(attributed - reviewers)
+            if unexpected:
+                raise ValueError(
+                    "Run result attribution includes reviewers outside the run: "
+                    + ", ".join(unexpected)
+                )
         return self
 
 
@@ -81,23 +99,61 @@ class ReviewSession(ReviewModel):
         applicable = tuple(item.reviewer for item in self.applicability)
         if covered != requested or applicable != requested:
             raise ValueError("Applicability and coverage must preserve reviewer request order")
+        if len(set(requested)) != len(requested):
+            raise ValueError("Requested reviewers must be unique")
         if any(
             (app.status == "not_applicable") != (cov.status == "not_applicable")
             for app, cov in zip(self.applicability, self.coverage, strict=True)
         ):
             raise ValueError("Coverage must preserve reviewer applicability")
-        run_statuses: dict[str, list[OutcomeStatus]] = {}
+        requested_runners = {
+            item.reviewer: tuple(
+                runner
+                for runner in (self.request.runner, item.runner)
+                if runner is not None
+            )
+            for item in self.request.reviewers
+        }
+        coverage_by_reviewer = {item.reviewer: item for item in self.coverage}
+        for item in self.coverage:
+            explicit_runners = requested_runners[item.reviewer]
+            if any(item.runner != runner for runner in explicit_runners):
+                raise ValueError(
+                    f"Coverage runner disagrees with requested runner for {item.reviewer}"
+                )
+
+        run_outcomes: dict[str, list[ReviewRunOutcome]] = {}
         for run in self.runs:
             for reviewer in run.reviewers:
-                run_statuses.setdefault(reviewer, []).append(run.status)
+                coverage = coverage_by_reviewer.get(reviewer)
+                if coverage is None:
+                    raise ValueError(
+                        f"Run includes reviewer outside the request: {reviewer}"
+                    )
+                if coverage.runner != run.runner:
+                    raise ValueError(
+                        f"Run runner disagrees with coverage for {reviewer}"
+                    )
+                if coverage.status not in {"succeeded", "failed"}:
+                    raise ValueError(
+                        f"Run exists for reviewer without attempted coverage: {reviewer}"
+                    )
+                run_outcomes.setdefault(reviewer, []).append(run)
         for item in self.coverage:
-            attempts = run_statuses.get(item.reviewer, [])
-            if item.status == "succeeded" and "completed" not in attempts:
-                raise ValueError("Successful coverage requires a completed run")
-            if item.status == "failed" and "failed" not in attempts:
-                raise ValueError("Failed coverage requires a failed run")
-            if item.status in {"not_applicable", "not_attempted"} and attempts:
-                raise ValueError("Unattempted coverage cannot have a runner outcome")
+            outcomes = run_outcomes.get(item.reviewer, [])
+            if item.status in {"not_applicable", "not_attempted"}:
+                if outcomes:
+                    raise ValueError("Unattempted coverage cannot have a runner outcome")
+                continue
+            if len(outcomes) != 1:
+                raise ValueError(
+                    f"Attempted coverage requires exactly one run for {item.reviewer}"
+                )
+            expected_status = "completed" if item.status == "succeeded" else "failed"
+            if outcomes[0].status != expected_status:
+                raise ValueError(
+                    f"Coverage status disagrees with run outcome for {item.reviewer}"
+                )
         has_success = any(item.status == "succeeded" for item in self.coverage)
         has_incomplete = any(
             item.status in {"failed", "not_attempted"} for item in self.coverage

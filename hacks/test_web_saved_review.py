@@ -1,23 +1,27 @@
 """Saved session pages and live completion share the validated report view."""
 
-import tempfile
-import unittest
 import asyncio
 import json
-import re
+import tempfile
+import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from fastapi import HTTPException, Request
-
 import interactive_review_fastapi as server
-from exp_codex_app_server.html_report import render_html, render_html_fragments
-from exp_codex_app_server.markdown_report import render_markdown
-from exp_codex_app_server.review_contract import Finding, ReviewResult, ReviewerSummary, SourceLocation
-from exp_codex_app_server.review_session import CompletedRun, SessionResult
-from exp_codex_app_server.review_source import unverified
+from fastapi import HTTPException, Request
 from intent_artifact import IntentRequest
 from review_artifact import ReviewArtifact, capture_source
+
+from exp_codex_app_server.html_report import render_html, render_html_fragments
+from exp_codex_app_server.markdown_report import render_markdown
+from exp_codex_app_server.review_contract import (
+    Finding,
+    ReviewerSummary,
+    ReviewResult,
+    SourceLocation,
+)
+from exp_codex_app_server.review_session import CompletedRun, SessionResult
+from exp_codex_app_server.review_source import unverified
 
 
 def fixture_result() -> ReviewResult:

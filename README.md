@@ -16,6 +16,18 @@ uv sync --locked
 uv run --locked pytest tests/
 ```
 
+Ruff is pinned in the development dependencies. Run it to apply safe lint
+fixes, including import sorting, then check any remaining diagnostics:
+
+```bash
+uv run --locked ruff check
+uv run --locked ruff check --no-fix
+```
+
+Unsafe fixes are disabled in the shared configuration. Ruff formatting is
+available separately with `uv run --locked ruff format`; it is not part of the
+lint-fix command.
+
 The production test suite needs no Codex credentials. Tests for retained
 experiments under `hacks/` are separate from this canonical suite. For
 contributor guidance, start with [AGENTS.md](AGENTS.md).

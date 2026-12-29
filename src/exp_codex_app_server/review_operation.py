@@ -7,7 +7,13 @@ from uuid import uuid4
 
 from pydantic import BaseModel, DirectoryPath, Field
 
-from .review_contract import ResolvedScope, ResolvedSource, ReviewResult, RunnerOption, ScopeRequest
+from .review_contract import (
+    ResolvedScope,
+    ResolvedSource,
+    ReviewResult,
+    RunnerOption,
+    ScopeRequest,
+)
 
 type ReviewScope = Literal["repository", "current_changes"]
 

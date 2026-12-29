@@ -14,17 +14,17 @@ from exp_codex_app_server.review_contract import (
     Finding,
     ResolvedScope,
     ResolvedSource,
+    ReviewerRequest,
     ReviewRequest,
     ReviewResult,
-    ReviewerRequest,
     ScopeRequest,
     SourceLocation,
 )
 from exp_codex_app_server.review_session import (
-    ReviewRunOutcome,
-    ReviewSession,
     ReviewerApplicability,
     ReviewerCoverage,
+    ReviewRunOutcome,
+    ReviewSession,
 )
 
 

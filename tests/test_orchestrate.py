@@ -6,13 +6,17 @@ from pathlib import Path
 import pytest
 
 from exp_codex_app_server.orchestrate import orchestrate_session, selected_head_context
-from exp_codex_app_server.preflight import preflight_review, unrestricted_reviewer, unrestricted_runner
+from exp_codex_app_server.preflight import (
+    preflight_review,
+    unrestricted_reviewer,
+    unrestricted_runner,
+)
 from exp_codex_app_server.review_contract import (
     Finding,
     ResolvedScope,
     ResolvedSource,
-    ReviewRequest,
     ReviewerRequest,
+    ReviewRequest,
     ReviewResult,
     ScopeRequest,
     StrategyRequest,
@@ -144,6 +148,32 @@ def test_independent_runs_use_separate_contexts_and_keep_request_order(tmp_path:
     assert [outcome.reviewers for outcome in session.runs] == [("grug",), ("skeptic",)]
     assert [item.status for item in session.coverage] == ["failed", "succeeded"]
     assert session.status == "partial"
+
+
+def test_invalid_runner_attribution_becomes_failed_run_and_peer_continues(tmp_path: Path) -> None:
+    request = request_for(
+        tmp_path,
+        (ReviewerRequest(reviewer="grug"), ReviewerRequest(reviewer="skeptic")),
+    )
+    resolved = resolved_for(request)
+    plan = plan_for(request, resolved)
+
+    async def runner(run_request: RunnerReviewRequest, _activity):
+        if run_request.reviewers == ("grug",):
+            return finding_result("intruder")
+        return success("Skeptic completed")
+
+    session = run(orchestrate_session(
+        request,
+        resolved,
+        plan,
+        runners={"codex": runner},
+        context_id_factory=deterministic_ids(),
+    ))
+
+    assert [outcome.status for outcome in session.runs] == ["failed", "completed"]
+    assert [coverage.status for coverage in session.coverage] == ["failed", "succeeded"]
+    assert "outside the run" in session.runs[0].error
 
 
 def test_sequential_skips_not_applicable_reviewers_and_shares_context_when_supported(tmp_path: Path) -> None:

@@ -6,8 +6,8 @@ about a capture, but never directs this module to open a path.
 
 from __future__ import annotations
 
-from hashlib import sha256
 import json
+from hashlib import sha256
 from pathlib import Path
 from typing import Literal
 
@@ -15,7 +15,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from exp_codex_app_server.review_contract import SourceLocation
 from exp_codex_app_server.review_session import SessionResult
-from exp_codex_app_server.review_source import Resolution, Resolver, _excerpt, unverified
+from exp_codex_app_server.review_source import (
+    Resolution,
+    Resolver,
+    _excerpt,
+    unverified,
+)
 
 
 class SourceCapture(BaseModel):
@@ -41,7 +46,7 @@ class SourceArtifact(BaseModel):
         return self.model_dump_json(indent=2)
 
     @classmethod
-    def from_json(cls, data: str | bytes) -> "SourceArtifact":
+    def from_json(cls, data: str | bytes) -> SourceArtifact:
         return cls.model_validate_json(data)
 
 

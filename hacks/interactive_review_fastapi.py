@@ -18,9 +18,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.types import Receive, Scope, Send
 
-from exp_codex_app_server.review_contract import ReviewResult, Severity
-from exp_codex_app_server.review_operation import ReviewInterrupted, ReviewScope, run_review
 from exp_codex_app_server.html_report import render_html, render_html_fragments
+from exp_codex_app_server.review_contract import ReviewResult, Severity
+from exp_codex_app_server.review_operation import (
+    ReviewInterrupted,
+    ReviewScope,
+    run_review,
+)
 from exp_codex_app_server.review_session import CompletedRun, SessionResult
 from exp_codex_app_server.review_source import Resolver
 
@@ -29,10 +33,11 @@ REPO_ROOT = HACKS_DIR.parent
 
 # Add the experiment directory so the server can import its report shell.
 sys.path.insert(0, str(HACKS_DIR))
-from interactive_report import render_report  # noqa: E402
+from interactive_report import render_report
+from review_artifact import ReviewArtifact
+from review_artifact import resolve_source as resolve_artifact_source
+
 from exp_codex_app_server.runners.codex import CodexReviewer
-from review_artifact import ReviewArtifact  # noqa: E402
-from review_artifact import resolve_source as resolve_artifact_source  # noqa: E402
 
 
 class ReviewStartRequest(BaseModel):

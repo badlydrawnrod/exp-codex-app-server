@@ -5,11 +5,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import interactive_review_fastapi as server
 from fastapi import HTTPException, Request
 from starlette.requests import ClientDisconnect
 
-import interactive_review_fastapi as server
-from exp_codex_app_server.review_contract import Finding, ReviewResult, ReviewerSummary
+from exp_codex_app_server.review_contract import Finding, ReviewerSummary, ReviewResult
 
 
 def sample_review() -> ReviewResult:

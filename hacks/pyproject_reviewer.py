@@ -2,16 +2,16 @@
 
 import stat
 import tomllib
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from exp_codex_app_server.review_contract import (
     Finding,
-    ReviewResult,
     ReviewerSummary,
+    ReviewResult,
     SourceLocation,
 )
-from collections.abc import Awaitable, Callable
 
 type ActivityCallback = Callable[[str], Awaitable[None]]
 

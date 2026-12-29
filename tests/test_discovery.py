@@ -3,7 +3,11 @@
 import pytest
 
 from exp_codex_app_server.discovery import reviewer_records, runner_records
-from exp_codex_app_server.preflight import string_option, unrestricted_reviewer, unrestricted_runner
+from exp_codex_app_server.preflight import (
+    string_option,
+    unrestricted_reviewer,
+    unrestricted_runner,
+)
 from exp_codex_app_server.runners.definitions import (
     CODEX_OPTION_DEFINITIONS,
     CODEX_REVIEWER_DEFINITIONS,
@@ -24,12 +28,20 @@ def test_registered_codex_records_have_descriptions_and_stable_capabilities() ->
     assert reviewer_data[0]["scope_kinds"] == sorted(reviewers[reviewer_data[0]["id"]].scope_kinds)
     assert [item["id"] for item in runner_data] == ["codex"]
     assert runner_data[0]["reviewers"] == sorted(reviewers)
-    assert runner_data[0]["options"] == [
-        {
-            "name": "guidance",
-            "description": "Additional instructions supplied to the Codex runner.",
-        }
-    ]
+    options = {item["name"]: item for item in runner_data[0]["options"]}
+    assert options["guidance"] == {
+        "name": "guidance",
+        "description": "Additional instructions supplied to the Codex runner.",
+        "value_type": "string",
+        "value_description": "Any string value.",
+        "choices": [],
+        "default": None,
+        "repeatable": True,
+    }
+    assert options["model"]["default"] == "gpt-6-luna"
+    assert options["model"]["choices"] == []
+    assert options["effort"]["default"] == "high"
+    assert options["effort"]["choices"] == ["high", "low", "medium", "minimal", "xhigh"]
 
 
 def test_discovery_records_reject_one_sided_reviewer_compatibility() -> None:
@@ -69,6 +81,10 @@ def test_discovery_records_sort_runner_options_by_name() -> None:
     record = runner_records(reviewers, runners, options)[0]
 
     assert [item["name"] for item in record["options"]] == ["alpha", "zeta"]
+    assert record["options"][0]["value_type"] == "string"
+    assert record["options"][0]["choices"] == []
+    assert record["options"][0]["default"] is None
+    assert record["options"][0]["repeatable"] is False
 
 
 def test_discovery_records_sort_runner_ids() -> None:

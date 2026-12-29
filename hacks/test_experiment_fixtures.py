@@ -5,11 +5,12 @@ from __future__ import annotations
 import asyncio
 from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace
+
+from test_review_contract import TWO_LENS_REVIEW
 
 from exp_codex_app_server.review_contract import ReviewResult
 from exp_codex_app_server.review_session import SessionResult
-from types import SimpleNamespace
-from test_review_contract import TWO_LENS_REVIEW
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -3,20 +3,21 @@
 from __future__ import annotations
 
 import contextlib
-from copy import deepcopy
 import io
 import json
 import sys
 import tempfile
 import unittest
+from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-from exp_codex_app_server.review_session import SessionResult
+import test_review_artifact
 from review_artifact import capture_source, save_artifact
 from select_findings import build_selection, main
-import test_review_artifact
 from test_experiment_fixtures import ControlledReviewer
+
+from exp_codex_app_server.review_session import SessionResult
 
 
 class SelectFindingsTests(unittest.TestCase):

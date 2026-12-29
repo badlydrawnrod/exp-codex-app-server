@@ -8,8 +8,8 @@ from pydantic import BaseModel, Field
 from .review_contract import (
     InputKind,
     ResolvedScope,
-    ReviewRequest,
     ReviewerDefinition,
+    ReviewRequest,
     RunnerDefinition,
     RunnerOption,
     ScopeKind,
@@ -23,11 +23,16 @@ class PreflightError(ValueError):
 
 @dataclass(frozen=True)
 class RunnerOptionDefinition:
-    """One supported runner option and its basic value constraints."""
+    """One supported runner option, its validation, and discovery metadata."""
 
     name: str
     description: str
     validate_value: Callable[[str], str | None]
+    value_type: str = "string"
+    value_description: str = "Any string value."
+    choices: tuple[str, ...] = ()
+    default: str | None = None
+    repeatable: bool = False
 
 
 class ResolvedReviewer(BaseModel, frozen=True, extra="forbid"):
@@ -166,6 +171,7 @@ def preflight_review(
     routed_options: dict[str, list[RunnerOption]] = {
         runner_id: [] for runner_id in selected_runners
     }
+    option_counts: dict[tuple[str, str], int] = {}
     for option in request.options:
         option_runners = selected_runners if option.runner is None else [option.runner]
         if option.runner is not None and option.runner not in routed_options:
@@ -184,6 +190,12 @@ def preflight_review(
             if error:
                 raise PreflightError(
                     f"Invalid value for option {runner_id}:{option.name}: {error}"
+                )
+            key = (runner_id, option.name)
+            option_counts[key] = option_counts.get(key, 0) + 1
+            if option_counts[key] > 1 and not definition.repeatable:
+                raise PreflightError(
+                    f"Runner option {runner_id}:{option.name} may be supplied only once"
                 )
             routed_options[runner_id].append(
                 RunnerOption(runner=runner_id, name=option.name, value=option.value)
@@ -261,19 +273,57 @@ def unrestricted_runner(
     )
 
 
-def non_empty_option(name: str, description: str | None = None) -> RunnerOptionDefinition:
+def non_empty_option(
+    name: str,
+    description: str | None = None,
+    *,
+    default: str | None = None,
+) -> RunnerOptionDefinition:
     """Declare an option whose value must contain at least one non-space character."""
     return RunnerOptionDefinition(
         name=name,
         description=description or f"Set the {name} option.",
         validate_value=lambda value: None if value.strip() else "must not be empty",
+        value_description="A non-empty string.",
+        default=default,
     )
 
 
-def string_option(name: str, description: str | None = None) -> RunnerOptionDefinition:
+def string_option(
+    name: str,
+    description: str | None = None,
+    *,
+    value_description: str = "Any string value.",
+    default: str | None = None,
+    repeatable: bool = False,
+) -> RunnerOptionDefinition:
     """Declare an option accepting any string, including values containing '='."""
     return RunnerOptionDefinition(
         name=name,
         description=description or f"Set the {name} option.",
         validate_value=_valid_string,
+        value_description=value_description,
+        default=default,
+        repeatable=repeatable,
+    )
+
+
+def choice_option(
+    name: str,
+    choices: tuple[str, ...],
+    description: str | None = None,
+    *,
+    default: str | None = None,
+) -> RunnerOptionDefinition:
+    """Declare a string option restricted to a discoverable set of choices."""
+    allowed = frozenset(choices)
+    return RunnerOptionDefinition(
+        name=name,
+        description=description or f"Set the {name} option.",
+        validate_value=lambda value: None if value in allowed else (
+            f"must be one of: {', '.join(sorted(allowed))}"
+        ),
+        value_description="One of the listed choices.",
+        choices=tuple(sorted(allowed)),
+        default=default,
     )

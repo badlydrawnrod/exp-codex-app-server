@@ -1,12 +1,17 @@
 """Git-backed checks for target and review-scope resolution."""
 
 import subprocess
-from types import SimpleNamespace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from exp_codex_app_server.review_contract import ReviewRequest, ReviewerRequest, ScopeRequest
+from exp_codex_app_server.providers.github import GitHubProvider
+from exp_codex_app_server.review_contract import (
+    ReviewerRequest,
+    ReviewRequest,
+    ScopeRequest,
+)
 from exp_codex_app_server.scope_resolution import (
     PullRequest,
     ScopeResolutionError,
@@ -15,7 +20,6 @@ from exp_codex_app_server.scope_resolution import (
     resolve_target,
     validate_scope_paths,
 )
-from exp_codex_app_server.providers.github import GitHubProvider
 
 
 def git(directory: Path, *args: str) -> str:

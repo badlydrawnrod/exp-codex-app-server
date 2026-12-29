@@ -11,20 +11,19 @@ from pygments.util import ClassNotFound
 from .report_view import (
     report_sections,
     report_title,
-    session_details as get_session_details,
     validate_severity,
 )
+from .report_view import session_details as get_session_details
 from .review_contract import Finding, ReviewResult, Severity, SourceLocation
 from .review_session import ReviewSession, SessionResult
 from .review_source import Resolver, location_label, unverified
-
 
 _STYLE = """
 * {box-sizing:border-box}
 body {margin:0;background:#f8f9f6;color:#1c3035;font:16px/1.55 system-ui,sans-serif;
       overflow-wrap:anywhere;border-top:5px solid #12675e}
-.layout {max-width:1120px;margin:auto;padding:4vw;display:grid;
-         grid-template-columns:minmax(14rem,1fr) minmax(0,2.7fr);gap:4vw}
+.layout {width:100%;max-width:96rem;margin:auto;padding:clamp(1rem,3vw,3rem);display:grid;
+         grid-template-columns:minmax(12rem,16rem) minmax(0,1fr);gap:clamp(1.5rem,3vw,3rem)}
 nav {align-self:start;position:sticky;top:2rem;max-height:90vh;overflow:auto}
 a {color:#12675e;text-underline-offset:.22em}
 a:focus-visible {outline:3px solid #008b7a}
@@ -55,6 +54,13 @@ pre {overflow:auto;background:#f3f5f4;color:#1c3035;padding:1rem;border-radius:6
      white-space:pre;overflow-wrap:normal;tab-size:4;font: .9rem/1.55 ui-monospace,monospace}
 pre.highlight {background:#f3f5f4;color:#1c3035}
 pre code {font:inherit}
+pre.source {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:1rem}
+pre.source .line-numbers {color:var(--muted-color,#71817e);text-align:right;
+                          border-right:1px solid var(--border-color,#ced9d6);
+                          padding-right:.8rem;user-select:none}
+pre.source .line-number {display:block}
+pre.source .line-number.cited {color:var(--text-color);font-weight:700}
+pre.source code {white-space:pre}
 p code {font:.9em ui-monospace,monospace;background:#edf1ef;color:#21433f;
         padding:.08em .25em;border-radius:3px;white-space:break-spaces}
 article a {display:inline-block;margin-top:1rem;font-size:.9rem}
@@ -74,19 +80,40 @@ _DARK_PYGMENTS_STYLE = HtmlFormatter(style="monokai").get_style_defs(
     'body.standalone-report[data-theme="dark"] .highlight'
 )
 
+
+def _source_snippet(
+    excerpt: str, first_line: int, source: str, *,
+    cited_start: int | None = None, cited_end: int | None = None,
+    highlighted: bool = False,
+) -> str:
+    """Render source with a non-selectable gutter outside the code text."""
+    line_count = max(1, len(excerpt.splitlines()))
+    line_numbers = []
+    for offset in range(line_count):
+        line_number = first_line + offset
+        cited = cited_start is not None and cited_end is not None and cited_start <= line_number <= cited_end
+        class_name = "line-number cited" if cited else "line-number"
+        line_numbers.append(f'<span class="{class_name}">{line_number}</span>')
+    class_name = "source highlight" if highlighted else "source"
+    return (
+        f'<pre class="{class_name}"><span class="line-numbers" aria-hidden="true">'
+        f"{''.join(line_numbers)}</span><code>{source}</code></pre>"
+    )
+
 _STANDALONE_THEME_STYLE = """
 body.standalone-report {
-  color-scheme: light;
-  --page-background:#f8f9f6;
-  --text-color:#1c3035;
-  --surface-background:white;
-  --border-color:#d5ded9;
-  --muted-color:#536867;
-  --link-color:#12675e;
-  --focus-color:#008b7a;
-  --code-background:#edf1ef;
-  --code-color:#21433f;
-  --source-background:#f3f5f4;
+  color-scheme: normal;
+  --page-background:Canvas;
+  --text-color:CanvasText;
+  --surface-background:Canvas;
+  --border-color:GrayText;
+  --muted-color:GrayText;
+  --link-color:LinkText;
+  --focus-color:Highlight;
+  --code-background:Canvas;
+  --code-color:CanvasText;
+  --source-background:Canvas;
+  --badge-background:ButtonFace;
   background:var(--page-background);
   color:var(--text-color);
 }
@@ -121,6 +148,23 @@ body.standalone-report .theme-control label {
   display:inline-flex;align-items:center;gap:.35rem;margin-right:.7rem
 }
 body.standalone-report .theme-control input {accent-color:var(--link-color)}
+"""
+
+_LIGHT_STANDALONE_THEME_STYLE = """
+body.standalone-report[data-theme="light"] {
+  color-scheme:light;
+  --page-background:#f8f9f6;
+  --text-color:#1c3035;
+  --surface-background:white;
+  --border-color:#d5ded9;
+  --muted-color:#536867;
+  --link-color:#12675e;
+  --focus-color:#008b7a;
+  --code-background:#edf1ef;
+  --code-color:#21433f;
+  --source-background:#f3f5f4;
+  --badge-background:#e8eef0;
+}
 """
 
 _DARK_STANDALONE_THEME_STYLE = """
@@ -167,11 +211,28 @@ def _standalone_theme_css() -> str:
     system_dark_pygments = _DARK_PYGMENTS_STYLE.replace(
         '[data-theme="dark"]', '[data-theme="system"]'
     )
+    system_light_style = _LIGHT_STANDALONE_THEME_STYLE.replace(
+        '[data-theme="light"]', '[data-theme="system"]'
+    )
+    print_light_style = _LIGHT_STANDALONE_THEME_STYLE.replace(
+        'body.standalone-report[data-theme="light"]', 'body.standalone-report'
+    )
     return "\n".join((
         _STANDALONE_THEME_STYLE,
-        "@media screen {\n" + _DARK_STANDALONE_THEME_STYLE + _DARK_PYGMENTS_STYLE + "\n}",
+        "@media screen {\n"
+        + _LIGHT_STANDALONE_THEME_STYLE
+        + _DARK_STANDALONE_THEME_STYLE
+        + _DARK_PYGMENTS_STYLE
+        + "\n}",
+        "@media screen and (prefers-color-scheme: light) {\n"
+        + system_light_style
+        + _PYGMENTS_STYLE
+        + "\n}",
+        "@media not (prefers-color-scheme: light) and not (prefers-color-scheme: dark) {\n"
+        'body.standalone-report[data-theme="system"] .highlight * {color:inherit!important;background:transparent!important}\n}',
         "@media screen and (prefers-color-scheme: dark) {\n"
         + system_dark_style + system_dark_pygments + "\n}",
+        "@media print {\n" + print_light_style + "\n}",
     ))
 
 
@@ -187,9 +248,19 @@ def _location(location: SourceLocation, resolve: Resolver) -> str:
             try:
                 lexer = get_lexer_for_filename(location.path, stripnl=False, ensurenl=False)
             except ClassNotFound:
-                code = f"<pre><code>{escape(context.excerpt or '')}</code></pre>"
+                code = _source_snippet(
+                    context.excerpt or "", context.first_line or 1,
+                    escape(context.excerpt or ""),
+                    cited_start=location.start_line, cited_end=location.end_line,
+                )
             else:
-                code = f'<pre class="highlight">{highlight(context.excerpt or "", lexer, HtmlFormatter(nowrap=True))}</pre>'
+                excerpt = context.excerpt or ""
+                code = _source_snippet(
+                    excerpt, context.first_line or 1,
+                    highlight(excerpt, lexer, HtmlFormatter(nowrap=True)),
+                    cited_start=location.start_line, cited_end=location.end_line,
+                    highlighted=True,
+                )
         else:
             label = "Unavailable source context"
             if not context.identity_known:
@@ -204,7 +275,10 @@ def _location(location: SourceLocation, resolve: Resolver) -> str:
     result = resolve(location)
     snippet = ""
     if result.excerpt is not None:
-        snippet = f"<pre><code>{escape(result.excerpt)}</code></pre>"
+        snippet = _source_snippet(
+            result.excerpt, location.start_line or 1, escape(result.excerpt),
+            cited_start=location.start_line, cited_end=location.end_line,
+        )
     return (
         f'<div class="location"><code>{escape(location_label(location))}</code>'
         f"<small>{escape(result.label)}</small>{snippet}</div>"

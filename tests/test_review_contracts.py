@@ -7,17 +7,18 @@ from exp_codex_app_server.review_contract import (
     Finding,
     ResolvedScope,
     ResolvedSource,
+    ReviewerRequest,
+    ReviewerSummary,
     ReviewRequest,
     ReviewResult,
-    ReviewerRequest,
     ScopeRequest,
     StrategyRequest,
 )
 from exp_codex_app_server.review_session import (
-    ReviewRunOutcome,
-    ReviewSession,
     ReviewerApplicability,
     ReviewerCoverage,
+    ReviewRunOutcome,
+    ReviewSession,
 )
 
 
@@ -126,6 +127,66 @@ def test_session_rejects_coverage_that_reorders_requested_reviewers() -> None:
         ReviewSession.model_validate(
             session.model_copy(update={"coverage": wrong_coverage}).model_dump()
         )
+
+
+def test_run_outcome_rejects_attribution_outside_its_reviewers() -> None:
+    result = session_example().runs[0].result
+    finding = result.findings[0]
+    invalid_results = (
+        result.model_copy(update={
+            "reviewer_summaries": [ReviewerSummary(reviewer="skeptic", summary="Summary")],
+        }),
+        result.model_copy(update={
+            "findings": [finding.model_copy(update={"reviewers": ["skeptic"]})],
+        }),
+    )
+
+    for invalid_result in invalid_results:
+        with pytest.raises(ValidationError, match="outside the run"):
+            ReviewRunOutcome(
+                runner="codex",
+                strategy="independent",
+                reviewers=("grug",),
+                status="completed",
+                result=invalid_result,
+            )
+
+
+def test_session_rejects_run_runner_that_disagrees_with_coverage() -> None:
+    session = session_example()
+    data = session.model_dump()
+    data["runs"][0]["runner"] = "lint"
+
+    with pytest.raises(ValidationError, match="Run runner disagrees with coverage"):
+        ReviewSession.model_validate(data)
+
+
+def test_session_rejects_coverage_runner_that_disagrees_with_request() -> None:
+    session = session_example()
+    data = session.model_dump()
+    data["coverage"][0]["runner"] = "lint"
+
+    with pytest.raises(ValidationError, match="Coverage runner disagrees with requested runner"):
+        ReviewSession.model_validate(data)
+
+
+def test_session_rejects_run_reviewer_outside_request() -> None:
+    session = session_example()
+    data = session.model_dump()
+    data["runs"][0]["reviewers"] = ("intruder",)
+    data["runs"][0]["result"]["findings"] = []
+
+    with pytest.raises(ValidationError, match="Run includes reviewer outside the request"):
+        ReviewSession.model_validate(data)
+
+
+def test_session_rejects_coverage_status_that_disagrees_with_run() -> None:
+    session = session_example()
+    data = session.model_dump()
+    data["coverage"][0]["status"] = "failed"
+
+    with pytest.raises(ValidationError, match="Coverage status disagrees with run outcome"):
+        ReviewSession.model_validate(data)
 
 
 def test_run_outcome_rejects_success_without_a_result() -> None:

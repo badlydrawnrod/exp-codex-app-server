@@ -3,8 +3,9 @@
 **Status: Accepted.** The developer approved offline discovery of registered
 reviewers and runners. Reviewer IDs are globally unique, the JSON shapes below
 include the listed capability fields, and descriptions belong to registered
-definitions. Runner configuration and profiles remain separate decisions and
-are outside this contract.
+definitions. Every runner option accepted by execution is discoverable from
+the CLI with its value shape and default. Runner configuration and profiles
+remain separate decisions and are outside this contract.
 
 ## Purpose
 
@@ -81,17 +82,36 @@ review runners show codex --format json
 
 The default listing shows each registered runner ID and a concise description.
 The detail view shows the runner ID, description, compatible reviewer IDs,
-supported scope and input kinds, strategies and default strategy, and supported
-options with descriptions. Show an absent default strategy explicitly. Describe
-options accepted by the runner without exposing configured values or credentials.
+supported scope and input kinds, strategies and default strategy, and every
+option accepted by the runner. For each option, show its name, description,
+value type, value constraints, default and whether it may be repeated. Show an
+absent default strategy and an option with no default explicitly. Show the
+`--option [RUNNER:]NAME=VALUE` syntax and explain how the runner qualification
+applies. Describe registered defaults, not user-specific configured values or
+credentials.
 
 The JSON listing contains `version` and `runners`, with each entry containing
 `id` and `description`. The JSON detail contains `version` and `runner`, with
 the same fields plus `reviewers`, `scope_kinds`, `input_kinds`, `strategies`,
-`default_strategy` and `options`. Each option contains `name` and
-`description`. Use null for an absent default strategy. Sort IDs and
-capability lists alphabetically and options by name. Help points to
-`review runners` and shows how to inspect a runner.
+`default_strategy` and `options`. Each option contains:
+
+- `name` and `description`;
+- `value_type`, a stable type name such as `string`;
+- `value_description`, a concise human-readable description of valid values;
+- `choices`, a sorted list of accepted literal values, or an empty list when
+  valid values are not a finite enumerated set;
+- `default`, the registered default value, or null when the option has no
+  default;
+- `repeatable`, whether the option may be supplied more than once.
+
+Discovery metadata is registered alongside each runner option's validation
+and is generated from that same definition. An option cannot be accepted by
+preflight while being absent from discovery, or advertise constraints that
+disagree with validation. If values depend on live external availability,
+discovery describes the declared input shape and does not probe or claim that
+the value is available. Use null for an absent default strategy. Sort IDs and
+capability lists alphabetically, choices alphabetically and options by name.
+Help points to `review runners` and shows how to inspect a runner.
 
 Runner discovery describes registered capabilities. It does not check whether
 an executable, service, model or credential is available. Live availability,
@@ -122,10 +142,13 @@ no discovery output to stdout.
 | DISC-06 | Inspect `review run --help` | Show how to find reviewer and runner IDs. |
 | DISC-07 | A target contains a skill with the same name as a registered reviewer | Discovery remains unchanged. |
 | DISC-08 | Run `review runners` outside a repository | Exit 0 and list registered runner IDs and descriptions without starting or probing runners. |
-| DISC-09 | Run `review runners show ID` for a registered runner | Show its capabilities, options and compatible reviewers as documented. |
+| DISC-09 | Run `review runners show ID` for a registered runner | Show its capabilities, every accepted option's name, description, value type, value constraints, default and repeatability, plus the `--option` syntax and compatible reviewers. |
 | DISC-10 | Run `review runners show ID` for an unknown runner | Exit 2 with a diagnostic on stderr and no discovery output on stdout. |
 | DISC-11 | Request runner listing or detail JSON | Emit the documented versioned shape with stable ordering. |
 | DISC-12 | Inspect `review runners --help` | Show how to inspect a runner. |
+| DISC-13 | A runner option is accepted by execution preflight | The runner detail text and JSON include that option and its registered value metadata. |
+| DISC-14 | Request runner detail JSON with options having finite and open-ended values, defaults and repeatability differences | Emit all documented metadata with stable ordering; use an empty `choices` list for non-enumerated values and null for no default. |
+| DISC-15 | A Codex runner detail is requested | Show `model` as a non-empty string with its default, and `effort` with its default and supported declared choices. Do not claim a model-specific effort or model ID is available at runtime. |
 
 ## Deferred decisions
 
