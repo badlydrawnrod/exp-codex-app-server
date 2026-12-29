@@ -4,7 +4,7 @@ import io
 import pytest
 
 from exp_codex_app_server.orchestrate import ProgressEvent
-from exp_codex_app_server.progress_display import ProgressDisplay
+from exp_codex_app_server.progress_display import ProgressDisplay, _phase
 
 
 class TerminalBuffer(io.StringIO):
@@ -112,6 +112,21 @@ def test_interactive_heartbeat_matches_pi_spinner_cadence(monkeypatch):
     output = stream.getvalue()
     assert output.count("\r\x1b[2K") == 5
     assert all(frame in output for frame in ("⠋", "⠙", "⠹", "⠸", "⠼"))
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("Inspecting repository files", "inspecting repository"),
+        ("Searching for review context", "searching context"),
+        ("Using a connected tool", "using a tool"),
+        ("Structured response received; validating it", "validating result"),
+        ("I may use a tool to inspect the repository", "reviewing"),
+        ("Repository inspection step finished", "reviewing"),
+    ],
+)
+def test_phase_labels_only_match_known_runner_messages(message, expected):
+    assert _phase(message) == expected
 
 
 def test_redirected_stderr_gets_plain_milestones_without_heartbeat(monkeypatch):

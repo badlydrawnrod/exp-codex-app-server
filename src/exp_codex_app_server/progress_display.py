@@ -224,18 +224,16 @@ class ProgressDisplay:
 
 
 def _phase(message: str) -> str:
-    lowered = message.lower()
-    if "validat" in lowered:
-        return "validating result"
-    if "search" in lowered:
-        return "searching context"
-    if "tool" in lowered:
-        return "using a tool"
-    if "inspect" in lowered or "repository" in lowered:
-        return "inspecting repository"
-    if "prepar" in lowered or "discover" in lowered or "start" in lowered:
-        return "preparing review"
-    return "reviewing"
+    """Map only known runner activity messages to concise display phases."""
+    return {
+        "Discovering the selected bundled reviewers": "preparing review",
+        "Starting a read-only Codex review": "preparing review",
+        "Reviewers are inspecting the selected scope": "inspecting repository",
+        "Inspecting repository files": "inspecting repository",
+        "Searching for review context": "searching context",
+        "Using a connected tool": "using a tool",
+        "Structured response received; validating it": "validating result",
+    }.get(message, "reviewing")
 
 
 def _duration(seconds: float) -> str:
