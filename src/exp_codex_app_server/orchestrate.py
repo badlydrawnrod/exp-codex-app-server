@@ -5,7 +5,9 @@ import subprocess
 import tempfile
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 from uuid import uuid4
 
 from .preflight import PreflightPlan, RunnerGroup
@@ -25,9 +27,27 @@ from .review_session import (
 )
 
 ContextIdFactory = Callable[[], str]
+ProgressState = Literal["started", "activity", "completed", "failed", "interrupted"]
+
+
+@dataclass(frozen=True)
+class ProgressEvent:
+    """Run-scoped progress for callers that want to display concurrency."""
+
+    reviewers: tuple[str, ...]
+    runner: str
+    state: ProgressState
+    message: str | None = None
+
+
+ProgressCallback = Callable[[ProgressEvent], None]
 
 
 async def _ignore_activity(_message: str) -> None:
+    pass
+
+
+def _ignore_progress(_event: ProgressEvent) -> None:
     pass
 
 
@@ -85,6 +105,7 @@ async def orchestrate_session(
     runners: Mapping[str, Reviewer],
     context_directory: Path | None = None,
     on_activity: ActivityCallback = _ignore_activity,
+    on_progress: ProgressCallback = _ignore_progress,
     context_id_factory: ContextIdFactory = _new_context_id,
 ) -> ReviewSession:
     """Run all groups according to their strategy and preserve request order."""
@@ -108,6 +129,7 @@ async def orchestrate_session(
                 runners=runners,
                 context_directory=selected_context,
                 on_activity=on_activity,
+                on_progress=on_progress,
                 context_id_factory=context_id_factory,
             )
     target = context_directory or Path(request.target)
@@ -135,6 +157,12 @@ async def orchestrate_session(
         runner_options = tuple(
             option for option in group.options if option.runner in (None, group.runner)
         )
+        on_progress(ProgressEvent(reviewers, group.runner, "started"))
+
+        async def report_activity(message: str) -> None:
+            await on_activity(message)
+            on_progress(ProgressEvent(reviewers, group.runner, "activity", message))
+
         try:
             run_request = RunnerReviewRequest(
                 repo_path=target,
@@ -143,8 +171,8 @@ async def orchestrate_session(
                 options=runner_options,
                 context_id=context_id,
             )
-            result = await runners[group.runner](run_request, on_activity)
-            return ReviewRunOutcome(
+            result = await runners[group.runner](run_request, report_activity)
+            outcome = ReviewRunOutcome(
                 runner=group.runner,
                 strategy=group.strategy,
                 reviewers=reviewers,
@@ -153,10 +181,11 @@ async def orchestrate_session(
                 context_id=context_id,
             )
         except ReviewInterrupted:
+            on_progress(ProgressEvent(reviewers, group.runner, "interrupted", "interrupted"))
             raise
         except Exception as exc:
             message = str(exc).strip() or type(exc).__name__
-            return ReviewRunOutcome(
+            outcome = ReviewRunOutcome(
                 runner=group.runner,
                 strategy=group.strategy,
                 reviewers=reviewers,
@@ -164,6 +193,9 @@ async def orchestrate_session(
                 error=message,
                 context_id=context_id,
             )
+        state: ProgressState = "completed" if outcome.status == "completed" else "failed"
+        on_progress(ProgressEvent(reviewers, group.runner, state, outcome.error))
+        return outcome
 
     for group in plan.groups:
         if not group.reviewers:

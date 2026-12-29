@@ -58,7 +58,9 @@ def test_run_writes_only_selected_report_and_progress_to_stderr(tmp_path, monkey
     assert status == 0
     assert captured.out.startswith("# Review session · completed\n")
     assert "review started" not in captured.out
-    assert captured.err == "review started\n"
+    assert captured.err.startswith("review: starting review (1 run planned)\n")
+    assert "review: grug completed (" in captured.err
+    assert "review started" not in captured.err
 
 
 def test_failed_run_emits_artifact_and_returns_one(tmp_path, monkeypatch, capsys):
@@ -73,7 +75,10 @@ def test_failed_run_emits_artifact_and_returns_one(tmp_path, monkeypatch, capsys
     assert status == 1
     assert '"status": "failed"' in captured.out
     assert "reviewer failed" in captured.out
-    assert captured.err == ""
+    assert captured.err == (
+        "review: starting review (1 run planned)\n"
+        "review: grug failed (0s)\n"
+    )
 
 
 def test_partial_run_emits_session_and_returns_one(tmp_path, monkeypatch, capsys):
@@ -93,7 +98,11 @@ def test_partial_run_emits_session_and_returns_one(tmp_path, monkeypatch, capsys
     assert status == 1
     assert '"status": "partial"' in captured.out
     assert "second reviewer failed" in captured.out
-    assert captured.err == ""
+    assert captured.err == (
+        "review: starting review (2 runs planned)\n"
+        "review: grug completed (0s)\n"
+        "review: skeptic failed (0s)\n"
+    )
 
 
 def test_invalid_invocation_has_diagnostic_and_no_result(tmp_path, capsys):

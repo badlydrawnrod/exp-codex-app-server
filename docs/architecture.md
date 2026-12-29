@@ -85,7 +85,8 @@ on both sides of a review.
   be explicit and recorded. Optional diagnostics stay outside the shared
   progress contract.
 - **Observation.** Callers own asyncio tasks and can cancel them. Runners
-  own cleanup. An optional callback supplies display messages. The task
+  own cleanup and may emit activity messages. Orchestration can report
+  run-scoped starts, activity and outcomes to an optional observer. The task
   supplies the outcome independently of any transcript.
 - **Interchange.** Use typed values inside the library and versioned JSON
   between programs. Keep progress off stdout. Separate the reviewer
