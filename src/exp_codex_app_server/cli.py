@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .html_report import render_html
 from .markdown_report import render_markdown
+from .progress_display import ProgressDisplay
 from .review_artifact import (
     ReviewArtifactError,
     capture_session_sources,
@@ -306,20 +307,43 @@ async def _run(args: argparse.Namespace) -> tuple[str, int]:
         options=options,
     )
     implementations = _runner_implementations() if any(group.reviewers for group in plan.groups) else {}
-
-    async def activity(message: str) -> None:
-        print(message, file=sys.stderr, flush=True)
-
-    session = await orchestrate_session(
-        request,
-        resolved,
-        plan,
-        runners=implementations,
-        on_activity=activity,
-    )
+    progress = ProgressDisplay(sys.stderr, total_runs=_planned_run_count(plan))
+    heartbeat = asyncio.create_task(progress.heartbeat())
+    final_status = "failed"
+    try:
+        session = await orchestrate_session(
+            request,
+            resolved,
+            plan,
+            runners=implementations,
+            on_progress=progress.on_progress,
+        )
+        final_status = session.status
+    except asyncio.CancelledError:
+        final_status = "interrupted"
+        raise
+    finally:
+        heartbeat.cancel()
+        try:
+            await heartbeat
+        except asyncio.CancelledError:
+            pass
+        progress.finish(final_status)
     session = capture_session_sources(session, target=target)
     output = _render(session, args.format, args.severity)
     return output, 0 if session.status == "completed" else 1
+
+
+def _planned_run_count(plan) -> int:
+    applicable = {item.reviewer for item in plan.reviewers if item.applicable}
+    total = 0
+    for group in plan.groups:
+        count = sum(reviewer in applicable for reviewer in group.reviewers)
+        if group.strategy == "joint":
+            total += int(count > 0)
+        else:
+            total += count
+    return total
 
 
 def _render(session: ReviewSession, output_format: str, severity: str | None) -> str:

@@ -17,6 +17,10 @@ caller-selected local checkout. See the [repository commands](../../README.md#re
 for usage and the [shared review path](../architecture.md#shared-review-path)
 for component boundaries.
 
+The [accepted interactive progress display](cli.md#interactive-progress-display)
+describes an adaptive stderr view for terminal sessions and plain milestone
+messages when stderr is redirected.
+
 `run` writes a complete JSON session by default or renders Markdown or HTML
 directly. `render` reads saved session JSON from a file or stdin without a
 runner or source checkout. Both report formats retain coverage and outcomes

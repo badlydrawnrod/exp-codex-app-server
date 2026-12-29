@@ -150,6 +150,47 @@ def test_independent_runs_use_separate_contexts_and_keep_request_order(tmp_path:
     assert session.status == "partial"
 
 
+def test_progress_events_keep_activity_scoped_to_concurrent_runs(tmp_path: Path) -> None:
+    request = request_for(
+        tmp_path,
+        (ReviewerRequest(reviewer="grug"), ReviewerRequest(reviewer="skeptic")),
+        strategies=(StrategyRequest(runner="codex", strategy="independent"),),
+    )
+    resolved = resolved_for(request)
+    plan = plan_for(request, resolved)
+    events = []
+    activity_messages = []
+
+    async def runner(run_request: RunnerReviewRequest, activity):
+        reviewer = run_request.reviewers[0]
+        await activity(f"inspecting {reviewer}")
+        await asyncio.sleep(0)
+        return success()
+
+    async def on_activity(message: str) -> None:
+        activity_messages.append(message)
+
+    session = run(orchestrate_session(
+        request,
+        resolved,
+        plan,
+        runners={"codex": runner},
+        on_activity=on_activity,
+        on_progress=events.append,
+    ))
+
+    assert session.status == "completed"
+    assert set(activity_messages) == {"inspecting grug", "inspecting skeptic"}
+    states_by_reviewer = {
+        reviewer: [event.state for event in events if event.reviewers == (reviewer,)]
+        for reviewer in ("grug", "skeptic")
+    }
+    assert states_by_reviewer == {
+        "grug": ["started", "activity", "completed"],
+        "skeptic": ["started", "activity", "completed"],
+    }
+
+
 def test_invalid_runner_attribution_becomes_failed_run_and_peer_continues(tmp_path: Path) -> None:
     request = request_for(
         tmp_path,

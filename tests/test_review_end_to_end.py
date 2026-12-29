@@ -78,7 +78,10 @@ def test_cli_changes_scope_runs_fake_reviewer_and_captures_source(
     status = cli.main(["run", str(target), "--reviewer", "grug", "--changes"])
     captured = capsys.readouterr()
     assert status == 0
-    assert captured.err == ""
+    assert captured.err == (
+        "review: starting review (1 run planned)\n"
+        "review: grug completed (0s)\n"
+    )
     assert len(received) == 1
     assert received[0].repo_path == target
     artifact = json.loads(captured.out)

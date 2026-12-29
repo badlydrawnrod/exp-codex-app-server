@@ -341,6 +341,59 @@ produce a complete result.
 Source capture must remain scoped to the review target and run, as in the
 [source identity guidance](../architecture.md#identifying-the-reviewed-source).
 
+## Interactive progress display
+
+**Status: Accepted.** This behavior makes long-running `run` commands easier
+to follow without repeatedly appending progress messages to an interactive
+terminal. Progress remains on stderr and never changes the selected report on
+stdout or the saved session artifact.
+
+Choose the display based on whether stderr is an interactive terminal:
+
+| stderr destination | Display |
+| --- | --- |
+| Interactive terminal | Use ANSI in-place updates. Show one updating status line while one run is active. When multiple runs are active concurrently, show a fixed dashboard with one row per run. |
+| Redirected, piped or otherwise non-interactive | Do not write ANSI escape sequences or carriage-return redraws. Emit plain milestone lines when work starts and as runs finish. |
+
+Use restrained ANSI colour for the interactive display: cyan for active
+indicators, green for successful completion and red for failure or
+interruption. Keep the surrounding text in the terminal's default colour.
+Disable colour when `NO_COLOR` is present, while retaining in-place redraws
+when stderr is interactive. Non-interactive output never contains colour codes.
+
+The interactive status shows the active reviewer or reviewers, a concise
+current phase when available, and elapsed time. The dashboard also shows each
+run's state and the count of finished runs, including failed runs. Keep the
+display factual: do not show a percentage or estimated completion time.
+Refresh the display every 80 ms while work is active, matching Pi's spinner
+cadence, and
+update immediately when a run starts, changes phase, or finishes. Keep redraws
+within the existing display area so progress does not append a new line for
+each activity event.
+
+For example, concurrent runs can appear as:
+
+```text
+Review · 1/3 finished · 00:48
+✓ grug       complete · 00:14
+⠋ skeptic    reviewing · 00:48
+⠋ nasreddin  reviewing · 00:48
+```
+
+The non-interactive form is plain and sparse:
+
+```text
+review: starting review (3 runs planned)
+review: grug completed (14s)
+review: skeptic completed (52s)
+review: nasreddin failed (52s)
+```
+
+Preserve a readable final state when a run or dashboard ends, and terminate
+the display with a newline. If stderr is redirected, do not emit periodic
+heartbeat lines. Existing diagnostics and run outcomes retain their current
+behavior.
+
 ## Behavioural acceptance criteria
 
 These checks describe observable outcomes for the contract above.
@@ -414,6 +467,10 @@ types.
 | CLI-04 | The invocation is invalid or fails before a review can be recorded | Return nonzero, write a diagnostic to stderr and emit no result. |
 | CLI-05 | Render unreadable input or an invalid artifact | Return nonzero with a diagnostic on stderr and no report. Rendering a valid artifact, including a partial or failed session, returns 0. |
 | CLI-06 | Interrupt `run` | Stop the process. A complete artifact or saved cancelled-run outcome is not required. |
+| CLI-07 | Run one applicable review with stderr connected to an interactive terminal | Display one status line in place with the active reviewer, a phase when available and elapsed time. Use restrained status colour unless `NO_COLOR` is present. Refresh it while the run is active and on meaningful state changes. Leave a readable final state ending with a newline. |
+| CLI-08 | Run multiple reviews concurrently with stderr connected to an interactive terminal | Display a fixed dashboard with one row per run, each run's current state and a finished-run count that includes failed runs. Use restrained status colour unless `NO_COLOR` is present. Update it in place without appending progress lines while work is active. Leave a readable final dashboard ending with a newline. |
+| CLI-09 | Run with stderr redirected or piped | Emit plain start and per-run completion or failure milestones. Emit no ANSI escape sequences, carriage-return redraws or periodic heartbeat lines. |
+| CLI-10 | Progress is displayed by `run` in any format | Keep all progress on stderr. Write only the selected JSON, Markdown or HTML result to stdout, and exclude progress display data from the session artifact. |
 
 ### Installed distribution
 
