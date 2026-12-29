@@ -11,6 +11,7 @@ Some of these may be contradictory.
 - [ ] Share styling between HTML report and dynamic web page.
 - [ ] Improve wording in findings; it's a bit semi-colon heavy.
 - [ ] Add a Pi runner.
+- [ ] Triage view.
 
 ## Mechanical enforcment
 

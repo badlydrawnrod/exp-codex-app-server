@@ -1,5 +1,6 @@
 import io
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,7 +9,7 @@ import pytest
 
 from exp_codex_app_server import cli
 from exp_codex_app_server.preflight import unrestricted_reviewer, unrestricted_runner
-from exp_codex_app_server.review_contract import ReviewResult
+from exp_codex_app_server.review_contract import Finding, ReviewResult, SourceLocation
 
 
 @pytest.mark.parametrize(("flags", "kind", "base"), [
@@ -148,23 +149,46 @@ def test_render_partial_artifact_from_file_succeeds(tmp_path, monkeypatch, capsy
     assert rendered.err == ""
 
 
-def test_direct_and_offline_reports_match_and_render_reads_stdin(tmp_path, monkeypatch, capsys):
+def test_stdin_render_matches_direct_report_after_checkout_removal(tmp_path, monkeypatch, capsys):
     target = _repository(tmp_path / "target")
+    (target / "source.py").write_text("def fragile():\n    return None\n")
 
     async def runner(_request, _on_activity):
-        return ReviewResult(summary="No findings", reviewer_summaries=[], findings=[])
+        return ReviewResult(
+            summary="One finding",
+            reviewer_summaries=[],
+            findings=[
+                Finding(
+                    title="Handle the missing value",
+                    severity="high",
+                    description="The return value is not handled.",
+                    recommendation="Handle the missing value at the call site.",
+                    reviewers=["grug"],
+                    locations=[SourceLocation(path="source.py", side="head", start_line=2, end_line=2)],
+                    evidence=None,
+                    impact=None,
+                    confidence=None,
+                )
+            ],
+        )
 
     monkeypatch.setattr(cli, "_runner_implementations", lambda: {"codex": runner})
     assert cli.main(["run", str(target), "--reviewer", "grug", "--format", "markdown"]) == 0
     direct = capsys.readouterr().out
     assert cli.main(["run", str(target), "--reviewer", "grug"]) == 0
     artifact = capsys.readouterr().out
+
+    shutil.rmtree(target)
+    monkeypatch.setattr(
+        cli, "_runner_implementations", lambda: pytest.fail("offline render loaded a runner")
+    )
     monkeypatch.setattr(
         cli.sys, "stdin", SimpleNamespace(buffer=io.BytesIO(artifact.encode()))
     )
     assert cli.main(["render", "-", "--format", "markdown"]) == 0
     offline = capsys.readouterr()
     assert offline.out == direct
+    assert "return None" in offline.out
     assert offline.err == ""
 
 

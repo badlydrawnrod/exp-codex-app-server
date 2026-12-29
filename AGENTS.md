@@ -6,6 +6,14 @@ in `hacks/`; consult the README for the retained experiments.
 Start with the requested outcome and how you could check it. Before substantial or
 overlapping work, check `plans/active/` if present.
 
+**Compose tools through saved artifacts.** Before adding a command, name what
+it reads, what it writes and what it may change. A consumer should work from
+its declared inputs without rerunning an upstream stage or knowing which UI
+produced them. Keep prompts, progress and diagnostics off artifact stdout.
+A finding is evidence, not permission to edit. See the [command boundaries](docs/architecture.md#command-boundaries)
+and check the [behaviour index](docs/specs/SPEC.md) before relying on a
+proposed command or format.
+
 | Task | Start here |
 | --- | --- |
 | Review or advise | Check the requested scope against the [behaviour index](docs/specs/SPEC.md). Choose a [skill](docs/skills.md) if useful. Leave files unchanged unless asked to edit. |

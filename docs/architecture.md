@@ -25,6 +25,32 @@ can be consumed independently later. The CLI contract defines the artifact
 envelope and major-version compatibility policy. Future cross-version
 migration remains open.
 
+### Command boundaries
+
+Commands compose through saved artifacts. A stage can run now or later, on
+another machine, without the process or UI that produced its input. Keeping
+commands under `review` makes them easy to find; it does not require a shared
+runtime between invocations.
+
+| Command | Status | Input | Output | Side effects and limits |
+| --- | --- | --- | --- | --- |
+| `review run` | [Shipped](specs/cli.md#run-once-use-later) | Explicit target checkout and review request | Versioned session JSON by default; Markdown or HTML if requested | Reads the target and invokes review runners without editing the target's working files. Some scopes can update Git metadata. |
+| `review render` | [Shipped](specs/cli.md#run-once-use-later) | Saved session JSON from a file or stdin | Markdown or standalone HTML | No runner, source checkout or network required. |
+| `review triage` | [Proposed](specs/triage.md) | Saved session; optionally earlier decisions to resume | Standalone HTML editor, or [tentative inline terminal editor](specs/triage-editor.md); both can export the same decision JSON | Records intent only. Does not invoke a runner or edit a checkout. |
+| `review fix` | Future; no accepted command contract | Candidate: saved session, decisions and explicit target | Candidate: a plan or patch and verification results | Authorization, source revalidation and permission to write must be specified separately. A finding never authorizes an edit. |
+
+For example, keep `review.json` outside the checkout. Even after that checkout
+has been removed, the saved evidence is enough to render a report:
+
+```sh
+review render - --format markdown < review.json > review.md
+```
+
+This boundary is exercised in [`tests/test_review_cli.py`](../tests/test_review_cli.py).
+When adding a stage, ask whether a different producer could supply the same
+artifact without changing the consumer. Keep the format and validation shared;
+keep presentation and side effects behind their own interfaces.
+
 ## Review vocabulary
 
 **Working vocabulary.** Use these distinctions in design discussions.
